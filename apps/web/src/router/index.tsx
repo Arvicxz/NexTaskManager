@@ -4,6 +4,7 @@ import LoginPage from '../features/auth/LoginPage'
 import RegisterPage from '../features/auth/RegisterPage'
 import { Layout } from '../components/Layout'
 import { EmptyState } from '../components/EmptyState'
+import KanbanPage from '../features/kanban/KanbanPage'
 
 // Placeholders — serão substituídos nas specs seguintes
 function DashboardPage() {
@@ -13,9 +14,6 @@ function DashboardPage() {
       message="Selecione um projeto na barra lateral para começar"
     />
   )
-}
-function KanbanPage() {
-  return <EmptyState title="Kanban" message="Em breve — spec kanban" />
 }
 function BacklogPage() {
   return <EmptyState title="Backlog" message="Em breve — spec backlog" />
