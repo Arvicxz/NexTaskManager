@@ -13,6 +13,7 @@
   "dependencies": {
     "@dnd-kit/core": "latest",
     "@dnd-kit/sortable": "latest",
+    "@dnd-kit/utilities": "latest",
     "@tanstack/react-query": "^5.0.0",
     "@taskflow/types": "workspace:*",
     "axios": "^1.0.0",
