@@ -10,6 +10,8 @@ import { authenticate } from './hooks/authenticate.js'
 import { authRoutes } from './modules/auth/auth.routes.js'
 import { projectRoutes } from './modules/projects/project.routes.js'
 import { userRoutes } from './modules/users/user.routes.js'
+import { sprintRoutes } from './modules/sprints/sprint.routes.js'
+import { taskRoutes } from './modules/tasks/task.routes.js'
 
 const fastify = Fastify({
   logger: true,
@@ -37,7 +39,11 @@ async function bootstrap() {
   // Módulo de usuários
   await fastify.register(userRoutes, { prefix: '/api/users' })
 
-  // TODO: registrar demais módulos aqui (sprints, tasks, comments)
+  // Módulo de sprints
+  await fastify.register(sprintRoutes, { prefix: '/api/sprints' })
+
+  // Módulo de tarefas
+  await fastify.register(taskRoutes, { prefix: '/api/tasks' })
 
   await fastify.listen({ port: env.PORT, host: '0.0.0.0' })
 }
