@@ -1,0 +1,150 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  MEMBER
+}
+
+enum SprintStatus {
+  PLANNED
+  IN_PROGRESS
+  DONE
+}
+
+enum TaskStatus {
+  backlog
+  todo
+  doing
+  testing
+  review
+  done
+}
+
+enum TaskPriority {
+  low
+  medium
+  high
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(MEMBER)
+  avatarUrl String?
+  createdAt DateTime @default(now())
+
+  ownedProjects Project[]       @relation("ProjectOwner")
+  memberships   ProjectMember[]
+  createdTasks  Task[]          @relation("TaskCreator")
+  assignedTasks Task[]          @relation("TaskAssignee")
+  updatedTasks  Task[]          @relation("TaskUpdater")
+  comments      Comment[]
+  sprints       Sprint[]
+}
+
+model Project {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  ownerId     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner   User            @relation("ProjectOwner", fields: [ownerId], references: [id])
+  members ProjectMember[]
+  tasks   Task[]
+  sprints Sprint[]
+
+  @@index([ownerId])
+}
+
+model ProjectMember {
+  id        String   @id @default(uuid())
+  projectId String
+  userId    String
+  joinedAt  DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([projectId])
+  @@index([userId])
+}
+
+model Sprint {
+  id        String       @id @default(uuid())
+  name      String
+  startDate DateTime?
+  endDate   DateTime?
+  status    SprintStatus @default(PLANNED)
+  createdAt DateTime     @default(now())
+  projectId String?
+  userId    String
+
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  creator User     @relation(fields: [userId], references: [id])
+  tasks   Task[]
+
+  @@index([projectId])
+  @@index([userId])
+}
+
+model Task {
+  id                String       @id @default(uuid())
+  title             String
+  description       String?
+  status            TaskStatus   @default(backlog)
+  priority          TaskPriority @default(medium)
+  responsible       String?
+  progress          Int          @default(0)
+  dueDate           DateTime?
+  inSprint          Boolean      @default(false)
+  completedInSprint Boolean      @default(false)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  projectId        String
+  sprintId         String?
+  userId           String
+  assignedToUserId String?
+  updatedByUserId  String?
+
+  project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sprint   Sprint?  @relation(fields: [sprintId], references: [id])
+  creator  User     @relation("TaskCreator", fields: [userId], references: [id])
+  assignee User?    @relation("TaskAssignee", fields: [assignedToUserId], references: [id])
+  updater  User?    @relation("TaskUpdater", fields: [updatedByUserId], references: [id])
+  comments Comment[]
+
+  @@index([projectId])
+  @@index([sprintId])
+  @@index([userId])
+  @@index([assignedToUserId])
+  @@index([projectId, status, createdAt])
+  @@index([projectId, sprintId, status])
+  @@index([projectId, dueDate])
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  text      String
+  createdAt DateTime @default(now())
+  taskId    String
+  userId    String
+
+  task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [userId], references: [id])
+
+  @@index([taskId])
+}
