@@ -3,15 +3,28 @@ import { ProtectedRoute } from '../ProtectedRoute'
 import LoginPage from '../features/auth/LoginPage'
 import RegisterPage from '../features/auth/RegisterPage'
 import { Layout } from '../components/Layout'
+import { EmptyState } from '../components/EmptyState'
 
-// Placeholder para o dashboard — será substituído na spec kanban/dashboard
+// Placeholders — serão substituídos nas specs seguintes
 function DashboardPage() {
   return (
-    <div className="p-8">
-      <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
-      <p className="mt-2 text-gray-600">Bem-vindo ao TaskFlow.</p>
-    </div>
+    <EmptyState
+      title="Selecione um projeto"
+      message="Selecione um projeto na barra lateral para começar"
+    />
   )
+}
+function KanbanPage() {
+  return <EmptyState title="Kanban" message="Em breve — spec kanban" />
+}
+function BacklogPage() {
+  return <EmptyState title="Backlog" message="Em breve — spec backlog" />
+}
+function ReportsPage() {
+  return <EmptyState title="Relatórios" message="Em breve — spec dashboard-reports" />
+}
+function UsersPage() {
+  return <EmptyState title="Usuários" message="Em breve — spec comments-users" />
 }
 
 export const router = createBrowserRouter([
@@ -19,7 +32,7 @@ export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/register', element: <RegisterPage /> },
 
-  // Rotas protegidas — envolvidas pelo ProtectedRoute dentro do Layout
+  // Rotas protegidas
   {
     path: '/',
     element: (
@@ -29,9 +42,13 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <DashboardPage /> },
+      { path: 'kanban', element: <KanbanPage /> },
+      { path: 'backlog', element: <BacklogPage /> },
+      { path: 'reports', element: <ReportsPage /> },
+      { path: 'users', element: <UsersPage /> },
     ],
   },
 
-  // Fallback — redireciona para login
+  // Fallback
   { path: '*', element: <LoginPage /> },
 ])
