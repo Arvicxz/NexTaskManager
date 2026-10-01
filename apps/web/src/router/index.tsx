@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router'
+import { createBrowserRouter, Navigate } from 'react-router'
 import { ProtectedRoute } from '../ProtectedRoute'
 import LoginPage from '../features/auth/LoginPage'
 import RegisterPage from '../features/auth/RegisterPage'
@@ -6,6 +6,7 @@ import { Layout } from '../components/Layout'
 import { EmptyState } from '../components/EmptyState'
 import KanbanPage from '../features/kanban/KanbanPage'
 import BacklogPage from '../features/backlog/BacklogPage'
+import UsersPage from '../features/users/UsersPage'
 
 // Placeholders — serão substituídos nas specs seguintes
 function DashboardPage() {
@@ -18,9 +19,6 @@ function DashboardPage() {
 }
 function ReportsPage() {
   return <EmptyState title="Relatórios" message="Em breve — spec dashboard-reports" />
-}
-function UsersPage() {
-  return <EmptyState title="Usuários" message="Em breve — spec comments-users" />
 }
 
 export const router = createBrowserRouter([
@@ -41,10 +39,11 @@ export const router = createBrowserRouter([
       { path: 'kanban', element: <KanbanPage /> },
       { path: 'backlog', element: <BacklogPage /> },
       { path: 'reports', element: <ReportsPage /> },
+      // UsersPage já faz o redirect interno para / se não for ADMIN
       { path: 'users', element: <UsersPage /> },
     ],
   },
 
   // Fallback
-  { path: '*', element: <LoginPage /> },
+  { path: '*', element: <Navigate to="/login" replace /> },
 ])

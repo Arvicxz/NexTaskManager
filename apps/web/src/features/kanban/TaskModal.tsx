@@ -4,6 +4,7 @@ import { useProjectStore } from '../../store/projectStore'
 import { useProject } from '../../hooks/useProject'
 import { useSprints } from '../../hooks/useSprints'
 import { useCreateTask, useUpdateTask, type Task, type TaskStatus, type TaskPriority } from '../../hooks/useKanban'
+import { CommentSection } from '../comments/CommentSection'
 
 const TaskSchema = z.object({
   title: z.string().min(1, 'Título é obrigatório'),
@@ -243,6 +244,9 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
             </button>
           </div>
         </form>
+
+        {/* Seção de comentários — só no modo edição */}
+        {isEdit && task && <CommentSection taskId={task.id} />}
       </div>
     </div>
   )

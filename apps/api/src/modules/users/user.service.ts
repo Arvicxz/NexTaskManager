@@ -2,7 +2,8 @@ import { PrismaClient } from '@prisma/client'
 
 /**
  * Retorna todos os usuários sem expor o hash da senha.
- * Usado pelo frontend para popular o multi-select de membros no ProjectModal.
+ * Usado pelo frontend para popular o multi-select de membros no ProjectModal
+ * e pela UsersPage de administração.
  */
 export async function getAllUsers(prisma: PrismaClient) {
   return prisma.user.findMany({
@@ -11,7 +12,16 @@ export async function getAllUsers(prisma: PrismaClient) {
       name: true,
       email: true,
       role: true,
+      createdAt: true,
     },
     orderBy: { name: 'asc' },
   })
+}
+
+export async function deleteUser(prisma: PrismaClient, id: string) {
+  const user = await prisma.user.findUnique({ where: { id } })
+  if (!user) {
+    throw Object.assign(new Error('Usuário não encontrado'), { statusCode: 404 })
+  }
+  await prisma.user.delete({ where: { id } })
 }

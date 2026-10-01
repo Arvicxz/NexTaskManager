@@ -12,6 +12,7 @@ import { projectRoutes } from './modules/projects/project.routes.js'
 import { userRoutes } from './modules/users/user.routes.js'
 import { sprintRoutes } from './modules/sprints/sprint.routes.js'
 import { taskRoutes } from './modules/tasks/task.routes.js'
+import { commentRoutes } from './modules/comments/comment.routes.js'
 
 const fastify = Fastify({
   logger: true,
@@ -44,6 +45,9 @@ async function bootstrap() {
 
   // Módulo de tarefas
   await fastify.register(taskRoutes, { prefix: '/api/tasks' })
+
+  // Módulo de comentários — registrado sob /api/tasks/:id/comments
+  await fastify.register(commentRoutes, { prefix: '/api/tasks' })
 
   await fastify.listen({ port: env.PORT, host: '0.0.0.0' })
 }
