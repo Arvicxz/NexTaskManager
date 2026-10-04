@@ -66,7 +66,7 @@ export async function createProject(
  * Fat GET — retorna projeto com dados agregados em paralelo.
  */
 export async function getProjectById(prisma: PrismaClient, id: string) {
-  const [project, taskGroups, workload, overdueCount, members, sprints] =
+  const [project, taskGroups, assigneeTasks, overdueCount, members, sprints] =
     await Promise.all([
       prisma.project.findUnique({ where: { id } }),
       prisma.task.groupBy({
@@ -74,10 +74,12 @@ export async function getProjectById(prisma: PrismaClient, id: string) {
         where: { projectId: id },
         _count: { id: true },
       }),
-      prisma.task.groupBy({
-        by: ['responsible'],
-        where: { projectId: id },
-        _count: { id: true },
+      // Workload real: busca assignee por relation (assignedToUserId)
+      prisma.task.findMany({
+        where: { projectId: id, assignedToUserId: { not: null } },
+        select: {
+          assignee: { select: { id: true, name: true } },
+        },
       }),
       prisma.task.count({
         where: {
@@ -105,10 +107,26 @@ export async function getProjectById(prisma: PrismaClient, id: string) {
     taskGroups.map((g) => [g.status, g._count.id])
   )
 
+  // Agrega workload por assignee: { assigneeId, assigneeName, count }
+  const workloadMap = new Map<string, { id: string; name: string; count: number }>()
+  for (const task of assigneeTasks) {
+    if (!task.assignee) continue
+    const { id: uid, name } = task.assignee
+    const entry = workloadMap.get(uid)
+    if (entry) {
+      entry.count++
+    } else {
+      workloadMap.set(uid, { id: uid, name, count: 1 })
+    }
+  }
+  const workloadByAssignee = Array.from(workloadMap.values()).sort(
+    (a, b) => b.count - a.count
+  )
+
   return {
     ...project,
     taskCountsByStatus,
-    workloadByResponsible: workload,
+    workloadByAssignee,
     overdueCount,
     members: members.map((m) => m.user),
     sprints,

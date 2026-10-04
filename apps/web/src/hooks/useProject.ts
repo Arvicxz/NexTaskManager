@@ -23,7 +23,7 @@ export interface ProjectDetail {
   ownerId: string
   createdAt: string
   taskCountsByStatus: Record<string, number>
-  workloadByResponsible: Array<{ responsible: string | null; _count: { id: number } }>
+  workloadByAssignee: Array<{ id: string; name: string; count: number }>
   overdueCount: number
   members: ProjectMemberUser[]
   sprints: SprintSummary[]
