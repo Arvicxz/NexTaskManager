@@ -3,7 +3,7 @@
 ## Visão Geral do Monorepo
 
 ```
-taskflow-rewrite/
+nextask-rewrite/
 ├── backend/                        # Backend — Fastify
 ├── frontend/                       # Frontend — React + Vite
 ├── packages/
@@ -154,7 +154,7 @@ packages/types/
 │   │   └── comment.schema.ts
 │   └── index.ts                    # Re-exporta tudo
 ├── tsconfig.json
-└── package.json                    # name: "@taskflow/types"
+└── package.json                    # name: "@nextask/types"
 ```
 
 ---

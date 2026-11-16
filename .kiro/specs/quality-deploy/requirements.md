@@ -2,7 +2,7 @@
 
 ## Introdução
 
-Esta spec cobre a qualidade e o processo de deploy do TaskFlow. Inclui testes de integração para o módulo de autenticação, validação de variáveis de ambiente, arquivos `.env.example` documentados, configuração de build de produção e documentação de deploy. O objetivo é garantir que o projeto possa ser entregue com confiança e facilmente replicado em novos ambientes.
+Esta spec cobre a qualidade e o processo de deploy do NexTask Manager. Inclui testes de integração para o módulo de autenticação, validação de variáveis de ambiente, arquivos `.env.example` documentados, configuração de build de produção e documentação de deploy. O objetivo é garantir que o projeto possa ser entregue com confiança e facilmente replicado em novos ambientes.
 
 ---
 

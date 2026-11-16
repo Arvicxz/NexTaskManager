@@ -2,7 +2,7 @@
 
 ## Introdução
 
-Esta spec cobre o board Kanban do TaskFlow e os endpoints de sprints e tarefas que o alimentam. O board exibe as tarefas da sprint ativa (IN_PROGRESS) do projeto selecionado em 5 colunas. Drag-and-drop move tarefas entre colunas. CRUD completo de tarefas e sprints é implementado, corrigindo os bugs do projeto original: delete de card não chamava API, updateTask sobrescrevia createdAt, e window.reloadKanbanDashboard global.
+Esta spec cobre o board Kanban do NexTask Manager e os endpoints de sprints e tarefas que o alimentam. O board exibe as tarefas da sprint ativa (IN_PROGRESS) do projeto selecionado em 5 colunas. Drag-and-drop move tarefas entre colunas. CRUD completo de tarefas e sprints é implementado, corrigindo os bugs do projeto original: delete de card não chamava API, updateTask sobrescrevia createdAt, e window.reloadKanbanDashboard global.
 
 ---
 

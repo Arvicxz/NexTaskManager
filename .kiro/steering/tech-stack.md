@@ -1,7 +1,7 @@
 ﻿# Stack Tecnológica
 
 ## Visão Geral
-O TaskFlow é uma aplicação full-stack de gerenciamento de projetos em monorepo. Sempre utilize os pacotes e convenções definidos aqui. Nunca introduza alternativas sem aprovação explícita do usuário.
+O NexTask Manager é uma aplicação full-stack de gerenciamento de projetos em monorepo. Sempre utilize os pacotes e convenções definidos aqui. Nunca introduza alternativas sem aprovação explícita do usuário.
 
 ---
 
@@ -26,7 +26,7 @@ O TaskFlow é uma aplicação full-stack de gerenciamento de projetos em monorep
 | Estado do cliente | Zustand | 5.x |
 | Drag and drop | @dnd-kit/core + @dnd-kit/sortable | latest |
 | Cliente HTTP | axios | 1.x |
-| Validação | Zod (via @taskflow/types) | 4.x |
+| Validação | Zod (via @nextask/types) | 4.x |
 
 ### Convenções do Frontend
 - Todos os componentes usam extensão `.tsx`
@@ -35,7 +35,7 @@ O TaskFlow é uma aplicação full-stack de gerenciamento de projetos em monorep
 - Todas as chamadas à API passam por `src/lib/api.ts` (instância do axios)
 - Estado do servidor (dados da API) fica no TanStack Query — nunca duplique no Zustand
 - Estado de UI (projeto ativo, sidebar aberta, modais) fica nos stores do Zustand
-- Use os schemas Zod de `@taskflow/types` para validação de formulários no frontend
+- Use os schemas Zod de `@nextask/types` para validação de formulários no frontend
 - Componentes ficam em `src/components/` (UI reutilizável) ou `src/features/` (domínio específico)
 - Cada pasta de feature tem: `components/`, `hooks/`, `store/` (se necessário), `types.ts`
 - Use `React.lazy` + `Suspense` para code splitting por rota
@@ -56,12 +56,12 @@ O TaskFlow é uma aplicação full-stack de gerenciamento de projetos em monorep
 | Store de sessão | connect-redis | 10.x |
 | CORS | @fastify/cors | latest |
 | Hash de senha | bcrypt | 6.x |
-| Validação | Zod (via @taskflow/types) | 4.x |
+| Validação | Zod (via @nextask/types) | 4.x |
 | Testes | Vitest + supertest | latest |
 
 ### Convenções do Backend
 - Nunca use `any` — sempre tipifique corretamente
-- Todos os inputs de rota (body, params, query) validados com schemas Zod de `@taskflow/types`
+- Todos os inputs de rota (body, params, query) validados com schemas Zod de `@nextask/types`
 - Verificações de RBAC sempre leem de `req.session.user.role` — nunca confie em role vindo do req.body ou query string
 - Senhas sempre com hash bcrypt antes de salvar — nunca armazene texto puro
 - Todas as variáveis de ambiente validadas na inicialização com Zod em `src/config/env.ts` — a aplicação falha imediatamente se mal configurada
@@ -76,7 +76,7 @@ O TaskFlow é uma aplicação full-stack de gerenciamento de projetos em monorep
 
 ## Compartilhado — `packages/types`
 
-- Nome do pacote: `@taskflow/types`
+- Nome do pacote: `@nextask/types`
 - Contém todos os schemas Zod para: User, Project, ProjectMember, Sprint, Task, Comment
 - Exporta tipos TypeScript inferidos dos schemas Zod (`z.infer<typeof Schema>`)
 - Tanto `frontend` quanto `backend` importam daqui — zero duplicação de schemas

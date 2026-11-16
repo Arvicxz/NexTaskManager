@@ -36,7 +36,7 @@ export function Sidebar({ onCreateProject }: SidebarProps) {
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-4 border-b border-gray-200">
         {!isCollapsed && (
-          <span className="text-lg font-bold text-blue-600">TaskFlow</span>
+          <span className="text-lg font-bold text-blue-600">NexTask Manager</span>
         )}
         <button
           onClick={() => setIsCollapsed((v) => !v)}

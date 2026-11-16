@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import { useAuthStore } from '../store/authStore'
-import type { User } from '@taskflow/types'
+import type { User } from '@nextask/types'
 
 /**
  * Hook que verifica a sessão atual do usuário buscando GET /api/auth/me.

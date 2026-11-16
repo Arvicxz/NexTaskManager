@@ -247,7 +247,7 @@ console.log(`🚀 API rodando na porta ${env.PORT}`)
 ### Estrutura do README
 
 ```markdown
-# TaskFlow
+# NexTask Manager
 
 ## O que é
 Aplicação de gerenciamento de projetos estilo Scrum/Kanban.

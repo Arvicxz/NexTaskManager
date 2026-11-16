@@ -2,7 +2,7 @@
 
 ## Introdução
 
-Esta spec cobre a página de Backlog do TaskFlow, onde o usuário gerencia sprints e as tarefas associadas a cada sprint. O backlog é a visão de planejamento: o usuário cria e organiza sprints, move tarefas entre sprints, e inicia uma sprint quando o planejamento estiver completo. Ao iniciar uma sprint, o board Kanban é automaticamente atualizado via TanStack Query `invalidateQueries`.
+Esta spec cobre a página de Backlog do NexTask Manager, onde o usuário gerencia sprints e as tarefas associadas a cada sprint. O backlog é a visão de planejamento: o usuário cria e organiza sprints, move tarefas entre sprints, e inicia uma sprint quando o planejamento estiver completo. Ao iniciar uma sprint, o board Kanban é automaticamente atualizado via TanStack Query `invalidateQueries`.
 
 ---
 

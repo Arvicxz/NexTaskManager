@@ -67,7 +67,7 @@ function exportCSV(tasks: Task[], projectName: string) {
       .join('\n')
 
   const date = new Date().toISOString().slice(0, 10)
-  const filename = `taskflow-${slugify(projectName)}-${date}.csv`
+  const filename = `nextask-${slugify(projectName)}-${date}.csv`
 
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
@@ -171,7 +171,7 @@ export default function ReportsPage() {
           </button>
           <button
             type="button"
-            onClick={() => exportCSV(filteredTasks, project?.name ?? 'taskflow')}
+            onClick={() => exportCSV(filteredTasks, project?.name ?? 'nextask')}
             disabled={filteredTasks.length === 0}
             className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
           >

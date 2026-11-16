@@ -51,7 +51,7 @@ Implementação completa do sistema de autenticação: backend com bcrypt + sess
 
 - [ ] 5. Implementar authStore e hook useAuth (Frontend)
   - [ ] 5.1 Criar `apps/web/src/store/authStore.ts` com Zustand store `{ user, setUser, clearUser }`
-    - Tipo `User` importado de `@taskflow/types`
+    - Tipo `User` importado de `@nextask/types`
     - SEM persistência em localStorage
     - _Requisitos: 8.1, 8.2, 8.3, 8.4_
 
@@ -71,7 +71,7 @@ Implementação completa do sistema de autenticação: backend com bcrypt + sess
 - [ ] 6. Implementar páginas de Login e Registro
   - [ ] 6.1 Criar `apps/web/src/features/auth/LoginPage.tsx` com formulário de login
     - Campos: email, senha
-    - Validação Zod client-side com `LoginBodySchema` de `@taskflow/types` ou schema local
+    - Validação Zod client-side com `LoginBodySchema` de `@nextask/types` ou schema local
     - POST /api/auth/login via axios
     - Sucesso: `setUser(data)` + `navigate('/')`
     - Erro: exibir mensagem do servidor

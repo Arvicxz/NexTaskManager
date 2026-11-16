@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
 import api from '../../lib/api'
 import { useAuthStore } from '../../store/authStore'
-import type { User } from '@taskflow/types'
+import type { User } from '@nextask/types'
 
 const LoginSchema = z.object({
   email: z.string().email('Email inválido'),
@@ -54,7 +54,7 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-md">
-        <h1 className="mb-6 text-2xl font-bold text-gray-900">Entrar no TaskFlow</h1>
+        <h1 className="mb-6 text-2xl font-bold text-gray-900">Entrar no NexTask Manager</h1>
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {/* Email */}

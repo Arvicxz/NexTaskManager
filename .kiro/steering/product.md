@@ -1,7 +1,7 @@
-﻿# Produto — TaskFlow
+﻿# Produto — NexTask Manager
 
-## O que é o TaskFlow
-O TaskFlow é uma aplicação web de gerenciamento de projetos no estilo Scrum/Kanban. Equipes usam o TaskFlow para organizar projetos, planejar sprints e acompanhar tarefas em um quadro Kanban.
+## O que é o NexTask Manager
+O NexTask Manager é uma aplicação web de gerenciamento de projetos no estilo Scrum/Kanban. Equipes usam o NexTask Manager para organizar projetos, planejar sprints e acompanhar tarefas em um quadro Kanban.
 
 ---
 

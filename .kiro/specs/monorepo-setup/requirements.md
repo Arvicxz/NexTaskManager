@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Esta spec cobre a inicialização completa do monorepo TaskFlow com pnpm workspaces. O objetivo é ter três pacotes funcionais e corretamente integrados: `apps/web` (React + Vite + TypeScript + Tailwind CSS v4 + React Router + TanStack Query + Zustand + @dnd-kit), `apps/api` (Fastify + TypeScript + Prisma + PostgreSQL via Supabase + Redis via Upstash + sessões + bcrypt), e `packages/types` (schemas Zod compartilhados). Ao final da setup, ambos os apps devem inicializar sem erros, o script `dev` da raiz deve subir frontend e backend simultaneamente, e o backend deve rejeitar o boot se as variáveis de ambiente obrigatórias estiverem ausentes ou inválidas.
+Esta spec cobre a inicialização completa do monorepo NexTask Manager com pnpm workspaces. O objetivo é ter três pacotes funcionais e corretamente integrados: `apps/web` (React + Vite + TypeScript + Tailwind CSS v4 + React Router + TanStack Query + Zustand + @dnd-kit), `apps/api` (Fastify + TypeScript + Prisma + PostgreSQL via Supabase + Redis via Upstash + sessões + bcrypt), e `packages/types` (schemas Zod compartilhados). Ao final da setup, ambos os apps devem inicializar sem erros, o script `dev` da raiz deve subir frontend e backend simultaneamente, e o backend deve rejeitar o boot se as variáveis de ambiente obrigatórias estiverem ausentes ou inválidas.
 
 ---
 
@@ -11,7 +11,7 @@ Esta spec cobre a inicialização completa do monorepo TaskFlow com pnpm workspa
 - **Monorepo**: repositório único gerenciado com pnpm workspaces contendo `apps/web`, `apps/api` e `packages/types`
 - **Web App**: aplicação frontend localizada em `apps/web`, construída com React + Vite
 - **API App**: aplicação backend localizada em `apps/api`, construída com Fastify
-- **Types Package**: pacote compartilhado `@taskflow/types` localizado em `packages/types`
+- **Types Package**: pacote compartilhado `@nextask/types` localizado em `packages/types`
 - **Env Validator**: módulo `apps/api/src/config/env.ts` responsável por validar variáveis de ambiente via Zod no boot
 - **Prisma Plugin**: plugin Fastify que registra o `PrismaClient` como `fastify.prisma`
 - **Redis Plugin**: plugin Fastify que registra o cliente `ioredis` como `fastify.redis`
@@ -60,7 +60,7 @@ Esta spec cobre a inicialização completa do monorepo TaskFlow com pnpm workspa
 
 #### Acceptance Criteria
 
-1. THE API App SHALL listar como dependências de produção: `fastify@5.x`, `@fastify/cookie`, `@fastify/session`, `@fastify/cors`, `@prisma/client@6.x`, `ioredis@6.x`, `connect-redis@10.x`, `bcrypt@6.x`, `zod@4.x` e `@taskflow/types`.
+1. THE API App SHALL listar como dependências de produção: `fastify@5.x`, `@fastify/cookie`, `@fastify/session`, `@fastify/cors`, `@prisma/client@6.x`, `ioredis@6.x`, `connect-redis@10.x`, `bcrypt@6.x`, `zod@4.x` e `@nextask/types`.
 2. THE API App SHALL listar como dependências de desenvolvimento: `typescript`, `tsx@4.x`, `prisma@6.x`, `@types/bcrypt` e `vitest`.
 3. THE API App SHALL conter um arquivo `src/server.ts` que registra os plugins CORS Plugin, Prisma Plugin, Redis Plugin e Session Plugin antes de registrar qualquer rota.
 4. THE API App SHALL conter um arquivo `prisma/schema.prisma` com `provider = "postgresql"` e `url = env("DATABASE_URL")`.
@@ -97,18 +97,18 @@ Esta spec cobre a inicialização completa do monorepo TaskFlow com pnpm workspa
 
 ---
 
-### Requirement 6 — Pacote Compartilhado `@taskflow/types`
+### Requirement 6 — Pacote Compartilhado `@nextask/types`
 
-**User Story:** As a developer, I want a shared `@taskflow/types` package with Zod schemas for all domain entities, so that frontend and backend share identical validation logic with zero duplication.
+**User Story:** As a developer, I want a shared `@nextask/types` package with Zod schemas for all domain entities, so that frontend and backend share identical validation logic with zero duplication.
 
 #### Acceptance Criteria
 
-1. THE Types Package SHALL ter `"name": "@taskflow/types"` no `package.json` e declarar `zod@4.x` como peer dependency.
+1. THE Types Package SHALL ter `"name": "@nextask/types"` no `package.json` e declarar `zod@4.x` como peer dependency.
 2. THE Types Package SHALL exportar schemas Zod para as entidades: `User`, `Project`, `ProjectMember`, `Sprint`, `Task` e `Comment`.
 3. THE Types Package SHALL exportar os tipos TypeScript inferidos de cada schema via `z.infer<typeof Schema>`.
 4. THE Types Package SHALL conter um arquivo `src/index.ts` que re-exporta todos os schemas e tipos das subpastas de schemas.
 5. THE Types Package SHALL conter um `tsconfig.json` com `strict: true` e sem dependências de APIs do DOM ou do Node.js, garantindo código isomórfico.
-6. WHEN `@taskflow/types` for importado em `apps/web` ou em `apps/api`, THE Types Package SHALL resolver corretamente sem erros de módulo não encontrado.
+6. WHEN `@nextask/types` for importado em `apps/web` ou em `apps/api`, THE Types Package SHALL resolver corretamente sem erros de módulo não encontrado.
 
 ---
 
@@ -129,13 +129,13 @@ Esta spec cobre a inicialização completa do monorepo TaskFlow com pnpm workspa
 
 ### Requirement 8 — Configuração de TypeScript Paths
 
-**User Story:** As a developer, I want TypeScript path aliases configured so that `@taskflow/types` resolves correctly across all packages without requiring relative path imports.
+**User Story:** As a developer, I want TypeScript path aliases configured so that `@nextask/types` resolves correctly across all packages without requiring relative path imports.
 
 #### Acceptance Criteria
 
-1. THE Web App SHALL conter no `tsconfig.json` um campo `paths` mapeando `@taskflow/types` para o diretório `src` do Types Package via caminho relativo.
-2. THE API App SHALL conter no `tsconfig.json` um campo `paths` mapeando `@taskflow/types` para o diretório `src` do Types Package via caminho relativo.
-3. WHEN o TypeScript compilar `apps/web` ou `apps/api`, THE Web App e THE API App SHALL resolver importações de `@taskflow/types` sem erros de tipo `TS2307 (Cannot find module)`.
+1. THE Web App SHALL conter no `tsconfig.json` um campo `paths` mapeando `@nextask/types` para o diretório `src` do Types Package via caminho relativo.
+2. THE API App SHALL conter no `tsconfig.json` um campo `paths` mapeando `@nextask/types` para o diretório `src` do Types Package via caminho relativo.
+3. WHEN o TypeScript compilar `apps/web` ou `apps/api`, THE Web App e THE API App SHALL resolver importações de `@nextask/types` sem erros de tipo `TS2307 (Cannot find module)`.
 
 ---
 

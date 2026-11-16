@@ -2,7 +2,7 @@
 
 ## Introdução
 
-Esta spec cobre o módulo de projetos do TaskFlow: CRUD completo de projetos com RBAC, gestão de membros, dados agregados para o dashboard, e a sidebar de navegação do frontend com listagem de projetos. O backend expõe endpoints RESTful protegidos pelo hook `authenticate`. O frontend consome esses endpoints via TanStack Query e mantém o projeto ativo em Zustand.
+Esta spec cobre o módulo de projetos do NexTask Manager: CRUD completo de projetos com RBAC, gestão de membros, dados agregados para o dashboard, e a sidebar de navegação do frontend com listagem de projetos. O backend expõe endpoints RESTful protegidos pelo hook `authenticate`. O frontend consome esses endpoints via TanStack Query e mantém o projeto ativo em Zustand.
 
 ---
 

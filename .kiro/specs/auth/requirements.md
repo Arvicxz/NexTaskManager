@@ -2,7 +2,7 @@
 
 ## Introdução
 
-Esta spec cobre o sistema completo de autenticação do TaskFlow. O backend implementa registro, login, logout e verificação de sessão com bcrypt e Redis. O frontend implementa as páginas de login e registro, o store Zustand de usuário autenticado, o hook `useAuth` com TanStack Query, e o `ProtectedRoute` que redireciona usuários não autenticados. Sessões são mantidas via cookie HttpOnly — sem JWT, sem localStorage para dados de auth.
+Esta spec cobre o sistema completo de autenticação do NexTask Manager. O backend implementa registro, login, logout e verificação de sessão com bcrypt e Redis. O frontend implementa as páginas de login e registro, o store Zustand de usuário autenticado, o hook `useAuth` com TanStack Query, e o `ProtectedRoute` que redireciona usuários não autenticados. Sessões são mantidas via cookie HttpOnly — sem JWT, sem localStorage para dados de auth.
 
 ---
 
@@ -20,7 +20,7 @@ Esta spec cobre o sistema completo de autenticação do TaskFlow. O backend impl
 
 ### Requisito 1 — Registro de Usuário
 
-**User Story:** As a new user, I want to register an account with name, email and password, so that I can access the TaskFlow application.
+**User Story:** As a new user, I want to register an account with name, email and password, so that I can access the NexTask Manager application.
 
 #### Critérios de Aceitação
 

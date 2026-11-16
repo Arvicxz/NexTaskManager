@@ -2,7 +2,7 @@
 
 ## Visão Geral
 
-A página de Backlog é a visão de planejamento do TaskFlow. Exibe sprints com suas tarefas em listas expansíveis. CRUD de sprints e tarefas é feito via modais, com as mesmas APIs do módulo Kanban. A ação crítica é "Iniciar Sprint", que transiciona de PLANNED para IN_PROGRESS e invalida o cache do Kanban automaticamente.
+A página de Backlog é a visão de planejamento do NexTask Manager. Exibe sprints com suas tarefas em listas expansíveis. CRUD de sprints e tarefas é feito via modais, com as mesmas APIs do módulo Kanban. A ação crítica é "Iniciar Sprint", que transiciona de PLANNED para IN_PROGRESS e invalida o cache do Kanban automaticamente.
 
 ---
 

@@ -2,7 +2,7 @@
 
 ## Visão Geral
 
-Configuração completa do monorepo pnpm com `apps/web`, `apps/api` e `packages/types`. Ao final, ambos os apps inicializam sem erros, o schema Prisma está atualizado com tipos corretos, e o pacote compartilhado `@taskflow/types` resolve em ambos os apps.
+Configuração completa do monorepo pnpm com `apps/web`, `apps/api` e `packages/types`. Ao final, ambos os apps inicializam sem erros, o schema Prisma está atualizado com tipos corretos, e o pacote compartilhado `@nextask/types` resolve em ambos os apps.
 
 ## Tarefas
 
@@ -18,7 +18,7 @@ Configuração completa do monorepo pnpm com `apps/web`, `apps/api` e `packages/
     - _Requisitos: 1.1, 1.2, 1.3, 1.4_
 
 - [ ] 2. Configurar `packages/types`
-  - [ ] 2.1 Criar `packages/types/package.json` com name `@taskflow/types` e zod como peerDependency
+  - [ ] 2.1 Criar `packages/types/package.json` com name `@nextask/types` e zod como peerDependency
     - `"main": "./src/index.ts"`, `"types": "./src/index.ts"`
     - _Requisitos: 6.1_
 
@@ -57,14 +57,14 @@ Configuração completa do monorepo pnpm com `apps/web`, `apps/api` e `packages/
 
 - [ ] 3. Configurar `apps/web`
   - [ ] 3.1 Criar `apps/web/package.json` com dependências de produção e desenvolvimento corretas
-    - Deps: react@19, react-dom@19, react-router@7, @tanstack/react-query@5, zustand@5, axios@1, @dnd-kit/core, @dnd-kit/sortable, `@taskflow/types: workspace:*`
+    - Deps: react@19, react-dom@19, react-router@7, @tanstack/react-query@5, zustand@5, axios@1, @dnd-kit/core, @dnd-kit/sortable, `@nextask/types: workspace:*`
     - DevDeps: typescript, vite@8, @vitejs/plugin-react, @tailwindcss/vite@4, tailwindcss@4, @types/react, @types/react-dom
     - _Requisitos: 2.1, 2.2_
 
-  - [ ] 3.2 Criar `apps/web/vite.config.ts` com plugins react e tailwindcss, e alias `@taskflow/types`
+  - [ ] 3.2 Criar `apps/web/vite.config.ts` com plugins react e tailwindcss, e alias `@nextask/types`
     - _Requisitos: 2.3, 8.1_
 
-  - [ ] 3.3 Criar `apps/web/tsconfig.json` com strict true, target ESNext, moduleResolution Bundler, paths para @taskflow/types
+  - [ ] 3.3 Criar `apps/web/tsconfig.json` com strict true, target ESNext, moduleResolution Bundler, paths para @nextask/types
     - _Requisitos: 2.4, 8.1_
 
   - [ ] 3.4 Criar `apps/web/index.html` com div#root e script apontando para `src/main.tsx`
@@ -85,12 +85,12 @@ Configuração completa do monorepo pnpm com `apps/web`, `apps/api` e `packages/
 
 - [ ] 4. Configurar `apps/api`
   - [ ] 4.1 Criar `apps/api/package.json` com dependências de produção e desenvolvimento corretas
-    - Deps: fastify@5, @fastify/cookie, @fastify/session, @fastify/cors, @prisma/client@6, ioredis@6, connect-redis@10, bcrypt@6, zod@4, fastify-plugin, `@taskflow/types: workspace:*`
+    - Deps: fastify@5, @fastify/cookie, @fastify/session, @fastify/cors, @prisma/client@6, ioredis@6, connect-redis@10, bcrypt@6, zod@4, fastify-plugin, `@nextask/types: workspace:*`
     - DevDeps: typescript, tsx@4, prisma@6, @types/bcrypt, vitest
     - Scripts: `dev: tsx watch src/server.ts`, `build: tsc`, `typecheck: tsc --noEmit`
     - _Requisitos: 3.1, 3.2, 3.6_
 
-  - [ ] 4.2 Criar `apps/api/tsconfig.json` com strict true, target ES2022, paths para @taskflow/types
+  - [ ] 4.2 Criar `apps/api/tsconfig.json` com strict true, target ES2022, paths para @nextask/types
     - _Requisitos: 8.2_
 
   - [ ] 4.3 Criar `apps/api/src/config/env.ts` com schema Zod validando todas as variáveis obrigatórias
@@ -133,7 +133,7 @@ Configuração completa do monorepo pnpm com `apps/web`, `apps/api` e `packages/
 - [ ] 6. Checkpoint — Verificar Configuração
   - Garantir que todos os arquivos de configuração estejam criados e sem erros de TypeScript.
   - Executar `pnpm install` na raiz para instalar todas as dependências.
-  - Verificar que `@taskflow/types` resolve corretamente em ambos os apps.
+  - Verificar que `@nextask/types` resolve corretamente em ambos os apps.
   - Garantir que todos os testes passem. Perguntar ao usuário se houver dúvidas.
 
 ## Notas

@@ -2,7 +2,7 @@
 
 ## Introdução
 
-Esta spec cobre a página de Dashboard e a página de Relatórios do TaskFlow. O Dashboard apresenta métricas agregadas do projeto ativo (progresso, workload, alertas) consumindo os dados já calculados no Fat GET de projetos. Os Relatórios permitem filtrar e exportar tarefas como PDF ou CSV. O TanStack Query cuida de todo o cache — sem `MemoryCache` manual.
+Esta spec cobre a página de Dashboard e a página de Relatórios do NexTask Manager. O Dashboard apresenta métricas agregadas do projeto ativo (progresso, workload, alertas) consumindo os dados já calculados no Fat GET de projetos. Os Relatórios permitem filtrar e exportar tarefas como PDF ou CSV. O TanStack Query cuida de todo o cache — sem `MemoryCache` manual.
 
 ---
 
@@ -118,4 +118,4 @@ Esta spec cobre a página de Dashboard e a página de Relatórios do TaskFlow. O
 2. WHEN o botão for clicado, THE system SHALL gerar um arquivo CSV com encoding UTF-8 com BOM (para compatibilidade com Excel).
 3. THE CSV SHALL conter as colunas: título, status, prioridade, responsável, dueDate, createdAt.
 4. THE CSV SHALL refletir os filtros ativos (exportar apenas as tarefas visíveis na tabela).
-5. THE filename do CSV SHALL incluir o nome do projeto e a data atual no formato `taskflow-{projectName}-{YYYY-MM-DD}.csv`.
+5. THE filename do CSV SHALL incluir o nome do projeto e a data atual no formato `nextask-{projectName}-{YYYY-MM-DD}.csv`.

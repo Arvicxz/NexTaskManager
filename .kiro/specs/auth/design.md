@@ -121,7 +121,7 @@ apps/web/src/
 ```typescript
 // apps/web/src/store/authStore.ts
 import { create } from 'zustand'
-import type { User } from '@taskflow/types'
+import type { User } from '@nextask/types'
 
 interface AuthState {
   user: User | null

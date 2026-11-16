@@ -22,7 +22,7 @@ importers:
       '@prisma/client':
         specifier: ^6.19.3
         version: 6.19.3(prisma@6.19.3(typescript@7.0.2))(typescript@7.0.2)
-      '@taskflow/types':
+      '@nextask/types':
         specifier: workspace:*
         version: link:../packages/types
       bcrypt:
@@ -83,7 +83,7 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.107.1
         version: 5.107.1(@types/react@19.3.0)(react@19.3.1)
-      '@taskflow/types':
+      '@nextask/types':
         specifier: workspace:*
         version: link:../packages/types
       axios:

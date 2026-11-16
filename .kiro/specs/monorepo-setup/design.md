@@ -2,14 +2,14 @@
 
 ## Visão Geral
 
-O TaskFlow é um monorepo pnpm com três pacotes: `apps/web` (frontend React), `apps/api` (backend Fastify) e `packages/types` (schemas Zod compartilhados). Esta spec define a estrutura completa de arquivos, as configurações de cada pacote, o fluxo de boot do servidor e o schema Prisma corrigido.
+O NexTask Manager é um monorepo pnpm com três pacotes: `apps/web` (frontend React), `apps/api` (backend Fastify) e `packages/types` (schemas Zod compartilhados). Esta spec define a estrutura completa de arquivos, as configurações de cada pacote, o fluxo de boot do servidor e o schema Prisma corrigido.
 
 ---
 
 ## Estrutura Completa do Monorepo
 
 ```
-taskflow-rewrite/
+nextask-rewrite/
 ├── pnpm-workspace.yaml
 ├── package.json                    # scripts dev/build/lint/typecheck da raiz
 ├── .kiro/
@@ -62,11 +62,11 @@ taskflow-rewrite/
 
 ### pnpm Workspaces
 
-O arquivo `pnpm-workspace.yaml` declara `apps/*` e `packages/*` como workspaces. O pnpm resolve `@taskflow/types` pelo campo `name` no `packages/types/package.json` sem publicação em registry — basta adicionar `"@taskflow/types": "workspace:*"` nas dependências de `apps/web` e `apps/api`.
+O arquivo `pnpm-workspace.yaml` declara `apps/*` e `packages/*` como workspaces. O pnpm resolve `@nextask/types` pelo campo `name` no `packages/types/package.json` sem publicação em registry — basta adicionar `"@nextask/types": "workspace:*"` nas dependências de `apps/web` e `apps/api`.
 
 ### TypeScript Paths
 
-Cada app define no `tsconfig.json` um alias `"@taskflow/types": ["../../packages/types/src"]`. O Vite resolve o alias via `vite.config.ts` com `resolve.alias`. O `tsx` do backend resolve via `tsconfig.json` paths nativos.
+Cada app define no `tsconfig.json` um alias `"@nextask/types": ["../../packages/types/src"]`. O Vite resolve o alias via `vite.config.ts` com `resolve.alias`. O `tsx` do backend resolve via `tsconfig.json` paths nativos.
 
 ### Fluxo de Boot do Servidor
 
@@ -288,7 +288,7 @@ packages:
 ### `package.json` raiz
 ```json
 {
-  "name": "taskflow-rewrite",
+  "name": "nextask-rewrite",
   "private": true,
   "engines": { "node": ">=20.0.0", "pnpm": ">=9.0.0" },
   "scripts": {
@@ -311,7 +311,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      '@taskflow/types': path.resolve(__dirname, '../../packages/types/src'),
+      '@nextask/types': path.resolve(__dirname, '../../packages/types/src'),
     },
   },
 })
@@ -327,7 +327,7 @@ export default defineConfig({
     "strict": true,
     "jsx": "react-jsx",
     "paths": {
-      "@taskflow/types": ["../../packages/types/src"]
+      "@nextask/types": ["../../packages/types/src"]
     }
   }
 }
@@ -343,7 +343,7 @@ export default defineConfig({
     "strict": true,
     "outDir": "dist",
     "paths": {
-      "@taskflow/types": ["../../packages/types/src"]
+      "@nextask/types": ["../../packages/types/src"]
     }
   }
 }
@@ -352,7 +352,7 @@ export default defineConfig({
 ### `packages/types/package.json`
 ```json
 {
-  "name": "@taskflow/types",
+  "name": "@nextask/types",
   "version": "0.0.1",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
@@ -413,11 +413,11 @@ export default fp(async (fastify) => {
 
 ---
 
-## Como o pnpm Resolve `@taskflow/types`
+## Como o pnpm Resolve `@nextask/types`
 
-1. `packages/types/package.json` declara `"name": "@taskflow/types"`
-2. `apps/web/package.json` e `apps/api/package.json` declaram `"@taskflow/types": "workspace:*"`
-3. O pnpm cria um link simbólico em `node_modules/@taskflow/types` apontando para `packages/types`
+1. `packages/types/package.json` declara `"name": "@nextask/types"`
+2. `apps/web/package.json` e `apps/api/package.json` declaram `"@nextask/types": "workspace:*"`
+3. O pnpm cria um link simbólico em `node_modules/@nextask/types` apontando para `packages/types`
 4. O TypeScript resolve via `paths` no `tsconfig.json`, apontando para `packages/types/src`
 5. O Vite resolve via `resolve.alias` no `vite.config.ts`
 

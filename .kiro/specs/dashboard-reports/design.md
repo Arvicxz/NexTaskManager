@@ -143,7 +143,7 @@ function exportCSV(tasks: Task[], projectName: string) {
     .join('\n')
   
   const date = new Date().toISOString().slice(0, 10)
-  const filename = `taskflow-${slugify(projectName)}-${date}.csv`
+  const filename = `nextask-${slugify(projectName)}-${date}.csv`
   
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)

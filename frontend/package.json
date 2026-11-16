@@ -1,5 +1,5 @@
 {
-  "name": "@taskflow/web",
+  "name": "@nextask/web",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -21,7 +21,7 @@
     "react-router": "^8.5.1",
     "zod": "^4.6.7",
     "zustand": "^5.1.0",
-    "@taskflow/types": "workspace:*"
+    "@nextask/types": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",

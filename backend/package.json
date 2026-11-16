@@ -1,5 +1,5 @@
 {
-  "name": "@taskflow/api",
+  "name": "@nextask/api",
   "version": "0.0.1",
   "private": true,
   "scripts": {
@@ -14,7 +14,7 @@
     "@fastify/cors": "^11.4.3",
     "@fastify/session": "^11.1.6",
     "@prisma/client": "^6.19.3",
-    "@taskflow/types": "workspace:*",
+    "@nextask/types": "workspace:*",
     "bcrypt": "^6.0.0",
     "connect-redis": "^10.0.0",
     "fastify": "^5.12.8",
