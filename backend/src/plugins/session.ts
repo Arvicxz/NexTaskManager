@@ -40,6 +40,45 @@ function buildRedisStore(redis: import('ioredis').Redis) {
         callback(err)
       }
     },
+    // Substitui a sessão atomicamente, só se ela existir e a geração coincidir
+    async compareAndSet(
+      sessionId: string,
+      expectedGeneration: string,
+      session: any,
+      callback: (err?: any) => void,
+    ) {
+      try {
+        const ttl = session.cookie?.maxAge
+          ? Math.floor(session.cookie.maxAge / 1000)
+          : 86400
+        const script = `
+          local cur = redis.call('GET', KEYS[1])
+          if not cur then return 0 end
+          local ok, decoded = pcall(cjson.decode, cur)
+          local gen = ARGV[1]
+          if ok and type(decoded) == 'table' and decoded['__fastifySessionMetadata']
+            and decoded['__fastifySessionMetadata']['generation'] then
+            gen = decoded['__fastifySessionMetadata']['generation']
+          end
+          if gen ~= ARGV[1] then return 0 end
+          redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
+          return 1`
+        const ok = await redis.eval(
+          script,
+          1,
+          `sess:${sessionId}`,
+          expectedGeneration,
+          JSON.stringify(session),
+          String(ttl),
+        )
+        if (ok === 1) return callback()
+        const err: any = new Error('Session not found or generation mismatch')
+        err.code = 'ENOENT'
+        callback(err)
+      } catch (err) {
+        callback(err)
+      }
+    },
     async destroy(sessionId: string, callback: (err?: any) => void) {
       try {
         await redis.del(`sess:${sessionId}`)
