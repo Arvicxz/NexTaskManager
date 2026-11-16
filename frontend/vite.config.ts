@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@taskflow/types': path.resolve(__dirname, '../../packages/types/src'),
+      '@taskflow/types': path.resolve(__dirname, '../packages/types/src'),
     },
   },
 })
