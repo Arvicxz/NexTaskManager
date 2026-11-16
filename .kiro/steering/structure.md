@@ -4,9 +4,8 @@
 
 ```
 taskflow-rewrite/
-├── apps/
-│   ├── web/                        # Frontend — React + Vite
-│   └── api/                        # Backend — Fastify
+├── backend/                        # Backend — Fastify
+├── frontend/                       # Frontend — React + Vite
 ├── packages/
 │   └── types/                      # Schemas Zod e tipos compartilhados
 ├── .kiro/
@@ -18,10 +17,10 @@ taskflow-rewrite/
 
 ---
 
-## Frontend — `apps/web`
+## Frontend — `frontend`
 
 ```
-apps/web/
+frontend/
 ├── src/
 │   ├── components/                 # Componentes de UI reutilizáveis (sem lógica de negócio)
 │   │   ├── ui/                     # Primitivos: Button, Input, Modal, Badge, Avatar, etc.
@@ -83,10 +82,10 @@ apps/web/
 
 ---
 
-## Backend — `apps/api`
+## Backend — `backend`
 
 ```
-apps/api/
+backend/
 ├── src/
 │   ├── config/
 │   │   └── env.ts                  # Validação das variáveis de ambiente com Zod (falha no boot se inválido)
@@ -162,7 +161,7 @@ packages/types/
 
 ## Variáveis de Ambiente
 
-### `apps/api/.env`
+### `backend/.env`
 ```
 DATABASE_URL=           # Connection string do Supabase
 REDIS_URL=              # URL do Upstash Redis
@@ -172,7 +171,7 @@ NODE_ENV=development
 CORS_ORIGIN=http://localhost:5173
 ```
 
-### `apps/web/.env`
+### `frontend/.env`
 ```
 VITE_API_URL=http://localhost:3333
 ```
@@ -181,6 +180,6 @@ VITE_API_URL=http://localhost:3333
 
 ## Regras Gerais de Estrutura
 - Nunca crie arquivos fora das pastas definidas acima sem justificativa
-- Nunca importe de `apps/web` para `apps/api` ou vice-versa — use `packages/types` para compartilhar
+- Nunca importe de `frontend` para `backend` ou vice-versa — use `packages/types` para compartilhar
 - Arquivos de teste ficam em `tests/` dentro do app correspondente, ou co-localizados com sufixo `.test.ts`
 - Arquivos `.env` nunca são commitados — apenas `.env.example`

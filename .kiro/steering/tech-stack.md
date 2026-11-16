@@ -8,12 +8,12 @@ O TaskFlow é uma aplicação full-stack de gerenciamento de projetos em monorep
 ## Ferramentas do Monorepo
 - **Gerenciador de pacotes:** pnpm (workspaces)
 - **Configuração do workspace:** `pnpm-workspace.yaml` na raiz
-- **Pacotes:** `apps/web`, `apps/api`, `packages/types`
+- **Pacotes:** `frontend`, `backend`, `packages/types`
 - **Scripts da raiz:** `dev` (sobe os dois apps), `build`, `lint`
 
 ---
 
-## Frontend — `apps/web`
+## Frontend — `frontend`
 
 | Responsabilidade | Pacote | Versão |
 |---|---|---|
@@ -42,7 +42,7 @@ O TaskFlow é uma aplicação full-stack de gerenciamento de projetos em monorep
 
 ---
 
-## Backend — `apps/api`
+## Backend — `backend`
 
 | Responsabilidade | Pacote | Versão |
 |---|---|---|
@@ -79,7 +79,7 @@ O TaskFlow é uma aplicação full-stack de gerenciamento de projetos em monorep
 - Nome do pacote: `@taskflow/types`
 - Contém todos os schemas Zod para: User, Project, ProjectMember, Sprint, Task, Comment
 - Exporta tipos TypeScript inferidos dos schemas Zod (`z.infer<typeof Schema>`)
-- Tanto `apps/web` quanto `apps/api` importam daqui — zero duplicação de schemas
+- Tanto `frontend` quanto `backend` importam daqui — zero duplicação de schemas
 - Nunca coloque lógica de UI ou código específico do Node.js aqui — deve ser isomórfico
 
 ---
