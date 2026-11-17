@@ -52,6 +52,21 @@ model User {
   updatedTasks  Task[]          @relation("TaskUpdater")
   comments      Comment[]
   sprints       Sprint[]
+  passwordResetTokens PasswordResetToken[]
+}
+
+// Guarda apenas o HASH do token (o token em claro só existe no link enviado por email)
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Project {
