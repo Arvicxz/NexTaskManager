@@ -6,6 +6,8 @@ import {
   revokeSessionsHandler,
   listResetRequestsHandler,
   createResetLinkHandler,
+  disableUserHandler,
+  enableUserHandler,
 } from './user.controller.js'
 
 import { limitBy, limits } from '../../security/rate-limit.js'
@@ -19,4 +21,6 @@ export async function userRoutes(fastify: FastifyInstance) {
   fastify.post('/:id/revoke-sessions', revokeSessionsHandler)
   fastify.get('/reset-requests', listResetRequestsHandler)
   fastify.post('/:id/reset-link', createResetLinkHandler)
+  fastify.post('/:id/disable', disableUserHandler)
+  fastify.post('/:id/enable', enableUserHandler)
 }

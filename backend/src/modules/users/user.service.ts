@@ -14,6 +14,8 @@ export async function getAllUsers(prisma: PrismaClient, p: { skip: number; take:
       email: true,
       role: true,
       createdAt: true,
+      disabledAt: true,
+      isEmergency: true,
     },
     orderBy: [{ name: 'asc' }, { id: 'asc' }],
   })

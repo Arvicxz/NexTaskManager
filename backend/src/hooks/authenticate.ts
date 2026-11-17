@@ -13,10 +13,10 @@ export async function refreshSessionUser(req: FastifyRequest): Promise<boolean> 
 
   const current = await req.server.prisma.user.findUnique({
     where: { id: sessionUser.id },
-    select: { name: true, email: true, role: true, sessionVersion: true },
+    select: { name: true, email: true, role: true, sessionVersion: true, disabledAt: true },
   })
 
-  if (!current || current.sessionVersion !== req.session.sessionVersion) {
+  if (!current || current.disabledAt || current.sessionVersion !== req.session.sessionVersion) {
     await req.session.destroy()
     return false
   }

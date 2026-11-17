@@ -13,6 +13,8 @@ export type AuditAction =
   | 'SESSION_IP_CHANGE'
   | 'ROLE_CHANGE'
   | 'USER_DELETE'
+  | 'USER_DISABLE'
+  | 'USER_ENABLE'
   | 'PROJECT_CREATE'
   | 'PROJECT_UPDATE'
   | 'PROJECT_DELETE'

@@ -57,7 +57,8 @@ export async function loginUser(
     where: { email: data.email },
   })
 
-  if (!user) return null
+  // Conta desativada: mesma resposta de credenciais inválidas (não revela o estado)
+  if (!user || user.disabledAt) return null
 
   const passwordMatch = await bcrypt.compare(data.password, user.password)
   if (!passwordMatch) return null
