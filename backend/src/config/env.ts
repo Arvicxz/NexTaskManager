@@ -9,6 +9,9 @@ const EnvSchema = z.object({
   CORS_ORIGIN: z.string().min(1),
   // Proxies confiáveis (ver config/trust-proxy.ts): false | true | lista de IPs/CIDRs
   TRUST_PROXY: z.string().optional(),
+  // Email via Resend: sem RESEND_API_KEY o app só registra o link em log (dev) ou erro (produção)
+  RESEND_API_KEY: z.string().min(1).optional(),
+  MAIL_FROM: z.string().min(3).default('NexTask <onboarding@resend.dev>'),
 })
 
 const parsed = EnvSchema.safeParse(process.env)

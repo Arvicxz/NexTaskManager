@@ -7,6 +7,7 @@ import { authenticate } from './hooks/authenticate.js'
 import { env } from './config/env.js'
 import { parseTrustProxy } from './config/trust-proxy.js'
 import { createLogMailer, type Mailer } from './mail/mailer.js'
+import { createResendMailer } from './mail/resend.mailer.js'
 import { HttpError } from './authorization/access.js'
 import { authRoutes } from './modules/auth/auth.routes.js'
 import { projectRoutes } from './modules/projects/project.routes.js'
@@ -38,7 +39,11 @@ export async function buildApp(opts: { logger?: boolean; trustProxy?: boolean | 
       .send({ message: status >= 500 ? 'Erro interno do servidor' : (err as Error).message })
   })
 
-  fastify.decorate('mailer', opts.mailer ?? createLogMailer(fastify.log, env.NODE_ENV === 'production'))
+  const defaultMailer =
+    env.RESEND_API_KEY && env.NODE_ENV !== 'test'
+      ? createResendMailer({ apiKey: env.RESEND_API_KEY, from: env.MAIL_FROM })
+      : createLogMailer(fastify.log, env.NODE_ENV === 'production')
+  fastify.decorate('mailer', opts.mailer ?? defaultMailer)
 
   // Ordem importa: cors → prisma → redis → session → hooks → rotas
   await fastify.register(corsPlugin)
