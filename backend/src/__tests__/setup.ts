@@ -18,6 +18,7 @@ if (url) {
     // Zera contadores/bloqueios de rate limit para um teste não afetar o outro
     const rl = await redis.keys('rl:*')
     if (rl.length) await redis.del(...rl)
+    await prisma.auditLog.deleteMany()
     await prisma.comment.deleteMany()
     await prisma.task.deleteMany()
     await prisma.projectMember.deleteMany()
