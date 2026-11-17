@@ -5,18 +5,20 @@ import { register, login, logout, logoutAll, me } from './auth.controller.js'
  * Módulo de rotas de autenticação.
  * Todas as rotas aqui são públicas — o hook authenticate ignora /api/auth/*.
  */
+import { limitBy, limits } from '../../security/rate-limit.js'
+
 export async function authRoutes(fastify: FastifyInstance) {
   // Registro de novo usuário
-  fastify.post('/register', register)
+  fastify.post('/register', { preHandler: limitBy(limits.registerIp) }, register)
 
   // Login — cria sessão no Redis e retorna cookie HttpOnly
   fastify.post('/login', login)
 
   // Logout — destrói sessão no Redis
-  fastify.post('/logout', logout)
+  fastify.post('/logout', { preHandler: limitBy(limits.logoutIp) }, logout)
 
   // Logout de todos os dispositivos (revoga todas as sessões do usuário)
-  fastify.post('/logout-all', logoutAll)
+  fastify.post('/logout-all', { preHandler: limitBy(limits.logoutAllUser, 'user') }, logoutAll)
 
   // Verifica sessão atual — usado pelo frontend no carregamento
   fastify.get('/me', me)
