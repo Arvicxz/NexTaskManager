@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client'
+import { Prisma, PrismaClient } from '@prisma/client'
 
 /**
  * Autorização por recurso.
@@ -38,14 +38,33 @@ export type ProjectAccess = {
   isMember: boolean
 }
 
+/**
+ * Filtros de autorização aplicados DIRETAMENTE na query (nunca buscar por id
+ * e decidir depois).
+ *
+ * - Leitura: ADMIN vê tudo; demais veem projetos que possuem ou em que são membros.
+ * - Gestão (editar/excluir/gerir membros): ADMIN, ou dono com role MANAGER.
+ *   Role MEMBER nunca gere projetos, mesmo que conste como dono.
+ */
+export function projectReadWhere(user: SessionUser): Prisma.ProjectWhereInput {
+  if (user.role === 'ADMIN') return {}
+  return { OR: [{ ownerId: user.id }, { members: { some: { userId: user.id } } }] }
+}
+
+export function projectManageWhere(user: SessionUser): Prisma.ProjectWhereInput {
+  if (user.role === 'ADMIN') return {}
+  if (user.role === 'MANAGER') return { ownerId: user.id }
+  return { id: { in: [] } } // nenhum projeto
+}
+
 /** Carrega a relação do usuário com o projeto. 404 se não existe ou sem vínculo algum. */
 export async function getProjectAccess(
   prisma: PrismaClient,
   user: SessionUser,
   projectId: string
 ): Promise<ProjectAccess> {
-  const project = await prisma.project.findUnique({
-    where: { id: projectId },
+  const project = await prisma.project.findFirst({
+    where: { AND: [{ id: projectId }, projectReadWhere(user)] },
     select: {
       id: true,
       ownerId: true,
@@ -81,7 +100,9 @@ export async function requireProjectManager(
   projectId: string
 ) {
   const access = await getProjectAccess(prisma, user, projectId)
-  const canManage = access.isAdmin || (access.isOwner && user.role === 'MANAGER')
+  const canManage = await prisma.project.count({
+    where: { AND: [{ id: projectId }, projectManageWhere(user)] },
+  })
   if (!canManage) throw forbidden('Apenas o dono do projeto ou um administrador pode fazer isso')
   return access
 }
