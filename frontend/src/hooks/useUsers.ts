@@ -25,3 +25,33 @@ export function useDeleteUser() {
     },
   })
 }
+
+export interface ResetRequest {
+  id: string
+  createdAt: string
+  user: { id: string; name: string; email: string }
+}
+
+export interface ResetLink {
+  url: string
+  expiresAt: string
+}
+
+export function useResetRequests() {
+  return useQuery<ResetRequest[]>({
+    queryKey: ['users', 'reset-requests'],
+    queryFn: () => api.get<ResetRequest[]>('/api/users/reset-requests').then((r) => r.data),
+  })
+}
+
+/** Gera o link de redefinição (uso único, 30 min). O link só vem nesta resposta. */
+export function useCreateResetLink() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (userId: string) =>
+      api.post<ResetLink>(`/api/users/${userId}/reset-link`).then((r) => r.data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['users', 'reset-requests'] })
+    },
+  })
+}
