@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify'
 import supertest from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../app.js'
+import * as authz from '../authorization/access.js'
 
 const PASSWORD = 'password123'
 const url = process.env.TEST_DATABASE_URL
@@ -290,6 +291,32 @@ describe.skipIf(!url)('Autorização por recurso (integração)', () => {
       expect((await otherManager.post(path).send({ text: 'intruso' })).status).toBe(404)
       expect((await outsider.post(path).send({ text: 'intruso' })).status).toBe(404)
       expect(await prisma.comment.count({ where: { taskId: ids.taskId } })).toBe(0)
+    })
+  })
+
+  describe('predicados can* (módulo central)', () => {
+    const u = (id: string, role: 'ADMIN' | 'MANAGER' | 'MEMBER') => ({ id, role })
+
+    it('canAccessProject / canManageProject', async () => {
+      const m = u(ids.member, 'MEMBER')
+      const o = u(ids.owner, 'MANAGER')
+      const x = u(ids.outsider, 'MEMBER')
+      expect(await authz.canAccessProject(prisma, m, ids.projectId)).toBe(true)
+      expect(await authz.canManageProject(prisma, m, ids.projectId)).toBe(false)
+      expect(await authz.canManageProject(prisma, o, ids.projectId)).toBe(true)
+      expect(await authz.canManageProject(prisma, o, ids.otherProjectId)).toBe(false)
+      expect(await authz.canAccessProject(prisma, x, ids.projectId)).toBe(false)
+    })
+
+    it('canAccessTask / canManageSprint', async () => {
+      const m = u(ids.member, 'MEMBER')
+      const o = u(ids.owner, 'MANAGER')
+      const x = u(ids.outsider, 'MEMBER')
+      expect(await authz.canAccessTask(prisma, m, ids.taskId)).toBe(true)
+      expect(await authz.canAccessTask(prisma, x, ids.taskId)).toBe(false)
+      expect(await authz.canManageSprint(prisma, o, ids.sprintId)).toBe(true)
+      expect(await authz.canManageSprint(prisma, m, ids.sprintId)).toBe(false)
+      expect(await authz.canManageSprint(prisma, o, ids.otherSprintId)).toBe(false)
     })
   })
 })

@@ -190,3 +190,37 @@ export async function assertTaskLinks(
     }
   }
 }
+
+/**
+ * Predicados booleanos (can*): mesma regra das funções require*, mas devolvem
+ * true/false em vez de lançar. Úteis para decisões condicionais (ex.: montar
+ * flags de permissão na resposta). Erros que NÃO são de autorização (ex.: falha
+ * de banco) continuam sendo lançados.
+ */
+async function toBoolean(check: () => Promise<unknown>): Promise<boolean> {
+  try {
+    await check()
+    return true
+  } catch (e) {
+    if (e instanceof HttpError && (e.statusCode === 403 || e.statusCode === 404)) return false
+    throw e
+  }
+}
+
+export const canAccessProject = (prisma: PrismaClient, user: SessionUser, projectId: string) =>
+  toBoolean(() => requireProjectMember(prisma, user, projectId))
+
+export const canManageProject = (prisma: PrismaClient, user: SessionUser, projectId: string) =>
+  toBoolean(() => requireProjectManager(prisma, user, projectId))
+
+export const canAccessTask = (prisma: PrismaClient, user: SessionUser, taskId: string) =>
+  toBoolean(() => requireTaskAccess(prisma, user, taskId))
+
+export const canDeleteTask = (prisma: PrismaClient, user: SessionUser, taskId: string) =>
+  toBoolean(() => requireTaskDelete(prisma, user, taskId))
+
+export const canAccessSprint = (prisma: PrismaClient, user: SessionUser, sprintId: string) =>
+  toBoolean(() => requireSprintAccess(prisma, user, sprintId, 'read'))
+
+export const canManageSprint = (prisma: PrismaClient, user: SessionUser, sprintId: string) =>
+  toBoolean(() => requireSprintAccess(prisma, user, sprintId, 'manage'))
