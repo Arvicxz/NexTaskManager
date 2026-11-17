@@ -175,3 +175,27 @@ model Comment {
 
   @@index([taskId])
 }
+
+// Trilha de auditoria de segurança (append-only). Sem FKs de propósito: os registros
+// sobrevivem à exclusão de usuários/projetos. Nunca guarda senhas, tokens ou email em claro.
+model AuditLog {
+  id           String   @id @default(uuid())
+  createdAt    DateTime @default(now())
+  action       String
+  outcome      String   // SUCCESS | FAILURE | DENIED
+  actorUserId  String?
+  actorRole    String?
+  targetUserId String?
+  projectId    String?
+  requestId    String   // correlação com os logs da requisição (header x-request-id)
+  ip           String?
+  identityHash String?  // hash do email em tentativas sem usuário identificado (login falho)
+  metadata     Json?
+
+  @@index([createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([targetUserId, createdAt])
+  @@index([projectId, createdAt])
+  @@index([action, createdAt])
+  @@index([requestId])
+}
