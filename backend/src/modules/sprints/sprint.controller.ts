@@ -10,6 +10,7 @@ import {
   requireProjectMember,
   requireProjectManager,
   requireSprintAccess,
+  assertSameProject,
 } from '../../authorization/access.js'
 
 export async function listSprints(
@@ -43,7 +44,8 @@ export async function updateSprintHandler(
   if (!parsed.success) {
     return reply.status(400).send({ message: parsed.error.issues[0].message })
   }
-  await requireSprintAccess(req.server.prisma, req.session.user!, req.params.id, 'manage')
+  const { sprint: existing } = await requireSprintAccess(req.server.prisma, req.session.user!, req.params.id, 'manage')
+  assertSameProject(existing.projectId, parsed.data.projectId)
   const sprint = await updateSprint(req.server.prisma, req.params.id, parsed.data)
   return reply.send(sprint)
 }

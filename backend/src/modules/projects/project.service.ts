@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client'
 import { CreateProjectInput, UpdateProjectInput } from './project.schema.js'
 import {
-  HttpError,
+  assertUsersExist,
   SessionUser,
   notFound,
   projectManageWhere,
@@ -29,23 +29,21 @@ export async function createProject(
   data: CreateProjectInput,
   ownerId: string
 ) {
-  const project = await prisma.project.create({
-    data: {
-      name: data.name,
-      description: data.description,
-      ownerId,
-    },
-  })
-
   // Garante que o criador sempre é membro — mesmo que não esteja no memberIds
   const memberIds = Array.from(new Set([ownerId, ...data.memberIds]))
 
-  await prisma.projectMember.createMany({
-    data: memberIds.map((userId) => ({ projectId: project.id, userId })),
-    skipDuplicates: true,
+  // Projeto e membros na mesma transação: membro inexistente não deixa projeto órfão
+  return prisma.$transaction(async (tx) => {
+    await assertUsersExist(tx, memberIds)
+    const project = await tx.project.create({
+      data: { name: data.name, description: data.description, ownerId },
+    })
+    await tx.projectMember.createMany({
+      data: memberIds.map((userId) => ({ projectId: project.id, userId })),
+      skipDuplicates: true,
+    })
+    return project
   })
-
-  return project
 }
 
 /**
@@ -146,10 +144,7 @@ export async function updateProject(
 
     if (memberIds !== undefined) {
       const ids = Array.from(new Set([current.ownerId, ...memberIds]))
-      const existing = await tx.user.count({ where: { id: { in: ids } } })
-      if (existing !== ids.length) {
-        throw new HttpError(400, 'Um ou mais membros informados não existem')
-      }
+      await assertUsersExist(tx, ids)
       await tx.projectMember.deleteMany({ where: { projectId: id } })
       await tx.projectMember.createMany({
         data: ids.map((userId) => ({ projectId: id, userId })),

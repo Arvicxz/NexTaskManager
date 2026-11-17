@@ -1,11 +1,13 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
-import { CreateTaskSchema, UpdateTaskSchema } from './task.schema.js'
+import { CreateTaskSchema, UpdateTaskSchema, ListTasksQuerySchema } from './task.schema.js'
 import { getTasks, createTask, updateTask, deleteTask } from './task.service.js'
 import {
   requireProjectMember,
   requireTaskAccess,
   requireTaskDelete,
   assertTaskLinks,
+  assertSameProject,
+  assertSprintInProject,
 } from '../../authorization/access.js'
 
 export async function listTasks(
@@ -14,18 +16,18 @@ export async function listTasks(
   }>,
   reply: FastifyReply
 ) {
-  const { projectId, sprintId, status, page, take } = req.query
-  if (!projectId) {
+  if (!req.query.projectId) {
     return reply.status(400).send({ message: 'projectId é obrigatório' })
   }
-  await requireProjectMember(req.server.prisma, req.session.user!, projectId)
-  const result = await getTasks(req.server.prisma, {
-    projectId,
-    sprintId,
-    status,
-    page: page ? Number(page) : 1,
-    take: take ? Number(take) : 50,
-  })
+  const parsedQuery = ListTasksQuerySchema.safeParse(req.query)
+  if (!parsedQuery.success) {
+    return reply.status(400).send({ message: parsedQuery.error.issues[0].message })
+  }
+  const { projectId, sprintId, status, page, take } = parsedQuery.data
+  const { prisma } = req.server
+  await requireProjectMember(prisma, req.session.user!, projectId)
+  if (sprintId) await assertSprintInProject(prisma, projectId, sprintId)
+  const result = await getTasks(prisma, { projectId, sprintId, status, page, take })
   return reply.send(result)
 }
 
@@ -51,6 +53,7 @@ export async function updateTaskHandler(
   }
   const { prisma } = req.server
   const { task: existing } = await requireTaskAccess(prisma, req.session.user!, req.params.id)
+  assertSameProject(existing.projectId, (req.body as { projectId?: unknown } | null)?.projectId)
   await assertTaskLinks(prisma, existing.projectId, parsed.data)
   const task = await updateTask(prisma, req.params.id, existing.projectId, parsed.data, req.session.user!.id)
   return reply.send(task)

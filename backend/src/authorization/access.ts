@@ -224,3 +224,34 @@ export const canAccessSprint = (prisma: PrismaClient, user: SessionUser, sprintI
 
 export const canManageSprint = (prisma: PrismaClient, user: SessionUser, sprintId: string) =>
   toBoolean(() => requireSprintAccess(prisma, user, sprintId, 'manage'))
+
+/** Todos os usuários informados precisam existir (evita violação de FK → 500). */
+export async function assertUsersExist(
+  db: Pick<PrismaClient, 'user'>,
+  userIds: string[],
+  message = 'Um ou mais membros informados não existem'
+) {
+  const ids = Array.from(new Set(userIds))
+  if (ids.length === 0) return
+  const found = await db.user.count({ where: { id: { in: ids } } })
+  if (found !== ids.length) throw new HttpError(400, message)
+}
+
+/**
+ * Um recurso existente não pode ser movido para outro projeto: se o corpo trouxer um
+ * projectId diferente do real, a requisição é rejeitada (em vez de ser ignorada em silêncio).
+ */
+export function assertSameProject(actualProjectId: string | null, bodyProjectId: unknown) {
+  if (bodyProjectId === undefined) return
+  if (bodyProjectId !== actualProjectId) {
+    throw new HttpError(400, 'projectId não corresponde ao projeto do recurso')
+  }
+}
+
+/** Filtro por sprint: a sprint informada precisa pertencer ao projeto consultado. */
+export async function assertSprintInProject(prisma: PrismaClient, projectId: string, sprintId: string) {
+  const sprint = await prisma.sprint.findUnique({ where: { id: sprintId }, select: { projectId: true } })
+  if (!sprint || sprint.projectId !== projectId) {
+    throw new HttpError(400, 'A sprint informada não pertence a este projeto')
+  }
+}

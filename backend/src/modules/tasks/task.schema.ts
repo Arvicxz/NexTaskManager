@@ -18,6 +18,15 @@ export const CreateTaskSchema = z.object({
 // UpdateTaskSchema: sem projectId, sem createdAt — todos os campos opcionais
 export const UpdateTaskSchema = CreateTaskSchema.omit({ projectId: true }).partial()
 
+// Filtros de listagem: tipos validados (page/take limitados) em vez de Number() cego
+export const ListTasksQuerySchema = z.object({
+  projectId: z.string().uuid('projectId deve ser um UUID válido'),
+  sprintId: z.string().uuid('sprintId deve ser um UUID válido').optional(),
+  status: TaskStatusEnum.optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  take: z.coerce.number().int().min(1).max(500).default(50),
+})
+
 export type CreateTaskInput = z.infer<typeof CreateTaskSchema>
 export type UpdateTaskInput = z.infer<typeof UpdateTaskSchema>
 export type TaskStatus = z.infer<typeof TaskStatusEnum>
