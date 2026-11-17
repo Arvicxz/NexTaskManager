@@ -45,7 +45,7 @@ export async function createPasswordResetTokenForUser(prisma: PrismaClient, user
 }
 
 /**
- * Troca a senha usando o token. Retorna false se o token for inválido, expirado ou já usado.
+ * Troca a senha usando o token. Retorna null se o token for inválido, expirado ou já usado.
  * Tudo numa transação:
  * 1. consome o token de forma atômica (updateMany com usedAt null + não expirado → 1 uso só)
  * 2. grava a nova senha
@@ -61,7 +61,7 @@ export async function resetPassword(prisma: PrismaClient, token: string, newPass
       where: { tokenHash, usedAt: null, expiresAt: { gt: new Date() } },
       data: { usedAt: new Date() },
     })
-    if (consumed.count !== 1) return false
+    if (consumed.count !== 1) return null
 
     const record = await tx.passwordResetToken.findUniqueOrThrow({ where: { tokenHash } })
     await tx.user.update({
@@ -70,6 +70,6 @@ export async function resetPassword(prisma: PrismaClient, token: string, newPass
     })
     await tx.passwordResetToken.deleteMany({ where: { userId: record.userId, id: { not: record.id } } })
     await tx.passwordResetRequest.deleteMany({ where: { userId: record.userId } }) // pedido atendido
-    return true
+    return { userId: record.userId }
   })
 }

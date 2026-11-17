@@ -21,6 +21,7 @@ import {
   safeReset,
 } from '../../security/rate-limit.js'
 import { refreshSessionUser } from '../../hooks/authenticate.js'
+import { audit } from '../../audit/audit.js'
 
 export async function register(req: FastifyRequest, reply: FastifyReply) {
   const parsed = RegisterBodySchema.safeParse(req.body)
@@ -64,6 +65,7 @@ export async function login(req: FastifyRequest, reply: FastifyReply) {
   const user = await loginUser(req.server.prisma, parsed.data)
 
   if (!user) {
+    await audit(req, { action: 'LOGIN', outcome: 'FAILURE', actorUserId: null, actorRole: null, email: parsed.data.email })
     const failed = await safeConsume(req, limits.loginEmail, emailId)
     if (!failed.allowed) req.log.warn({ identity: `email:${emailId}`, ip: req.ip }, 'Conta bloqueada temporariamente por falhas de login')
     // Mensagem genérica intencional — não revela qual campo está errado
@@ -79,12 +81,15 @@ export async function login(req: FastifyRequest, reply: FastifyReply) {
     role: user.role as 'ADMIN' | 'MANAGER' | 'MEMBER',
   }
   req.session.sessionVersion = user.sessionVersion
+  await audit(req, { action: 'LOGIN', outcome: 'SUCCESS' })
 
   const { sessionVersion: _v, ...publicUser } = user
   return reply.status(200).send(publicUser)
 }
 
 export async function logout(req: FastifyRequest, reply: FastifyReply) {
+  // Audita antes de destruir a sessão (depois não há mais usuário). Sem sessão: nada a registrar.
+  if (req.session.user) await audit(req, { action: 'LOGOUT', outcome: 'SUCCESS' })
   await req.session.destroy()
   return reply.status(200).send({ message: 'Logout realizado' })
 }
@@ -103,6 +108,8 @@ export async function logoutAll(req: FastifyRequest, reply: FastifyReply) {
     return reply.status(401).send({ message: 'Não autenticado' })
   }
   await revokeUserSessions(req.server.prisma, req.session.user!.id)
+  await audit(req, { action: 'LOGOUT_ALL', outcome: 'SUCCESS' })
+  await audit(req, { action: 'SESSIONS_REVOKED', outcome: 'SUCCESS', targetUserId: req.session.user!.id })
   await req.session.destroy()
   return reply.status(200).send({ message: 'Sessões encerradas em todos os dispositivos' })
 }
@@ -149,10 +156,13 @@ export async function resetPasswordHandler(req: FastifyRequest, reply: FastifyRe
     return reply.status(400).send({ message: parsed.error.issues[0].message })
   }
 
-  const ok = await resetPassword(req.server.prisma, parsed.data.token, parsed.data.password)
-  if (!ok) {
+  const result = await resetPassword(req.server.prisma, parsed.data.token, parsed.data.password)
+  if (!result) {
+    await audit(req, { action: 'PASSWORD_RESET', outcome: 'FAILURE', actorUserId: null, actorRole: null })
     return reply.status(400).send({ message: 'Token inválido ou expirado' })
   }
+  await audit(req, { action: 'PASSWORD_RESET', outcome: 'SUCCESS', actorUserId: result.userId, targetUserId: result.userId })
+  await audit(req, { action: 'SESSIONS_REVOKED', outcome: 'SUCCESS', actorUserId: result.userId, targetUserId: result.userId, metadata: { reason: 'password_reset' } })
   // Se quem chamou tinha sessão, ela já foi invalidada pelo sessionVersion; limpa o cookie também
   if (req.session.user) await req.session.destroy()
   return reply.status(200).send({ message: 'Senha alterada. Faça login novamente.' })
