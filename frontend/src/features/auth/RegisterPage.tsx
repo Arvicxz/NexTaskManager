@@ -6,7 +6,7 @@ import api from '../../lib/api'
 const RegisterSchema = z.object({
   name: z.string().min(1, 'Nome é obrigatório'),
   email: z.string().email('Email inválido'),
-  password: z.string().min(8, 'Senha deve ter no mínimo 8 caracteres'),
+  password: z.string().min(12, 'Senha deve ter no mínimo 12 caracteres').refine((v) => new TextEncoder().encode(v).length <= 72, 'Senha deve ter no máximo 72 bytes'),
 })
 
 type FormErrors = Partial<Record<'name' | 'email' | 'password', string>>
