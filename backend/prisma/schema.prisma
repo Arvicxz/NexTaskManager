@@ -44,6 +44,10 @@ model User {
   sessionVersion Int  @default(0)
   avatarUrl String?
   createdAt DateTime @default(now())
+  // Desativação preserva o histórico (tarefas, comentários, auditoria): bloqueia login e derruba sessões
+  disabledAt DateTime?
+  // Conta de emergência (break-glass): só definida direto no banco; a API não a altera/desativa/apaga
+  isEmergency Boolean @default(false)
 
   ownedProjects Project[]       @relation("ProjectOwner")
   memberships   ProjectMember[]
