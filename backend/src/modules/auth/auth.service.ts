@@ -52,7 +52,7 @@ export async function registerUser(
 export async function loginUser(
   prisma: PrismaClient,
   data: LoginBody
-): Promise<{ id: string; name: string; email: string; role: string } | null> {
+): Promise<{ id: string; name: string; email: string; role: string; sessionVersion: number } | null> {
   const user = await prisma.user.findUnique({
     where: { email: data.email },
   })
@@ -67,7 +67,20 @@ export async function loginUser(
     name: user.name,
     email: user.email,
     role: user.role,
+    sessionVersion: user.sessionVersion,
   }
+}
+
+/**
+ * Invalida TODAS as sessões do usuário (todos os dispositivos): sessões
+ * guardam a versão do momento do login e deixam de valer quando ela muda.
+ * Chamar também ao alterar a role de um usuário.
+ */
+export async function revokeUserSessions(prisma: PrismaClient, userId: string) {
+  await prisma.user.update({
+    where: { id: userId },
+    data: { sessionVersion: { increment: 1 } },
+  })
 }
 
 /**

@@ -12,6 +12,7 @@ declare module '@fastify/session' {
       email: string
       role: 'ADMIN' | 'MANAGER' | 'MEMBER'
     }
+    sessionVersion?: number
   }
 }
 

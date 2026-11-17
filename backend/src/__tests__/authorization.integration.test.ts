@@ -319,4 +319,39 @@ describe.skipIf(!url)('Autorização por recurso (integração)', () => {
       expect(await authz.canManageSprint(prisma, o, ids.otherSprintId)).toBe(false)
     })
   })
+
+  describe('sessão: role atualizada e revogação', () => {
+    it('rebaixar role no banco vale imediatamente, sem novo login', async () => {
+      expect((await owner.put(`/api/projects/${ids.projectId}`).send({ name: 'a' })).status).toBe(200)
+      await prisma.user.update({ where: { id: ids.owner }, data: { role: 'MEMBER' } })
+      expect((await owner.put(`/api/projects/${ids.projectId}`).send({ name: 'b' })).status).toBe(403)
+      expect((await owner.get('/api/auth/me')).body.role).toBe('MEMBER')
+    })
+
+    it('incrementar sessionVersion invalida a sessão (401)', async () => {
+      await prisma.user.update({ where: { id: ids.member }, data: { sessionVersion: { increment: 1 } } })
+      expect((await member.get(`/api/projects/${ids.projectId}`)).status).toBe(401)
+      expect((await member.get('/api/auth/me')).status).toBe(401)
+    })
+
+    it('usuário removido perde a sessão (401)', async () => {
+      await prisma.comment.deleteMany()
+      await prisma.projectMember.deleteMany({ where: { userId: ids.outsider } })
+      await prisma.user.delete({ where: { id: ids.outsider } })
+      expect((await outsider.get('/api/auth/me')).status).toBe(401)
+    })
+
+    it('logout-all encerra todos os dispositivos', async () => {
+      const second = await loginAs('member@t.com')
+      expect((await member.post('/api/auth/logout-all')).status).toBe(200)
+      expect((await member.get('/api/auth/me')).status).toBe(401)
+      expect((await second.get('/api/auth/me')).status).toBe(401)
+      const again = await loginAs('member@t.com')
+      expect((await again.get('/api/auth/me')).status).toBe(200)
+    })
+
+    it('logout-all sem sessão: 401', async () => {
+      expect((await supertest(app.server).post('/api/auth/logout-all')).status).toBe(401)
+    })
+  })
 })

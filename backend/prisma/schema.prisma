@@ -40,6 +40,8 @@ model User {
   email     String   @unique
   password  String
   role      Role     @default(MEMBER)
+  // Incrementa para invalidar todas as sessões do usuário (troca de role, logout global)
+  sessionVersion Int  @default(0)
   avatarUrl String?
   createdAt DateTime @default(now())
 

@@ -1,5 +1,5 @@
 import { FastifyInstance } from 'fastify'
-import { register, login, logout, me } from './auth.controller.js'
+import { register, login, logout, logoutAll, me } from './auth.controller.js'
 
 /**
  * Módulo de rotas de autenticação.
@@ -14,6 +14,9 @@ export async function authRoutes(fastify: FastifyInstance) {
 
   // Logout — destrói sessão no Redis
   fastify.post('/logout', logout)
+
+  // Logout de todos os dispositivos (revoga todas as sessões do usuário)
+  fastify.post('/logout-all', logoutAll)
 
   // Verifica sessão atual — usado pelo frontend no carregamento
   fastify.get('/me', me)
