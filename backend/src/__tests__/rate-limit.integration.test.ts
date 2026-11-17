@@ -19,7 +19,7 @@ describe.skipIf(!url)('Rate limiting (integração)', () => {
 
   const agent = () => supertest.agent(app.server)
   const register = (email: string, a = agent()) =>
-    a.post('/api/auth/register').send({ name: 'U', email, password: 'password123' })
+    a.post('/api/auth/register').send({ name: 'U', email, password: 'chuva-forte-sobre-a-serra' })
 
   it('login: após 5 falhas no mesmo email bloqueia com 429, mesmo com senha correta', async () => {
     await register('a@t.com')
@@ -29,7 +29,7 @@ describe.skipIf(!url)('Rate limiting (integração)', () => {
     }
     // A (max+1)-ésima falha dispara o bloqueio; a seguinte já é 429
     await agent().post('/api/auth/login').send({ email: 'a@t.com', password: 'errada' })
-    const blocked = await agent().post('/api/auth/login').send({ email: 'a@t.com', password: 'password123' })
+    const blocked = await agent().post('/api/auth/login').send({ email: 'a@t.com', password: 'chuva-forte-sobre-a-serra' })
     expect(blocked.status).toBe(429)
     expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0)
   })
@@ -39,7 +39,7 @@ describe.skipIf(!url)('Rate limiting (integração)', () => {
     for (let i = 0; i < limits.loginEmail.max - 1; i++) {
       await agent().post('/api/auth/login').send({ email: 'b@t.com', password: 'errada' })
     }
-    const ok = await agent().post('/api/auth/login').send({ email: 'b@t.com', password: 'password123' })
+    const ok = await agent().post('/api/auth/login').send({ email: 'b@t.com', password: 'chuva-forte-sobre-a-serra' })
     expect(ok.status).toBe(200)
     for (let i = 0; i < limits.loginEmail.max - 1; i++) {
       const r = await agent().post('/api/auth/login').send({ email: 'b@t.com', password: 'errada' })
@@ -83,7 +83,7 @@ describe.skipIf(!url)('Rate limiting (integração)', () => {
     let last = 0
     for (let i = 0; i <= limits.logoutAllUser.max; i++) {
       const a = agent()
-      await a.post('/api/auth/login').send({ email: 'c@t.com', password: 'password123' })
+      await a.post('/api/auth/login').send({ email: 'c@t.com', password: 'chuva-forte-sobre-a-serra' })
       last = (await a.post('/api/auth/logout-all')).status
     }
     expect(last).toBe(429)
@@ -92,7 +92,7 @@ describe.skipIf(!url)('Rate limiting (integração)', () => {
   it('rotas admin (/api/users): limite por usuário autenticado', async () => {
     await register('d@t.com')
     const a = agent()
-    await a.post('/api/auth/login').send({ email: 'd@t.com', password: 'password123' })
+    await a.post('/api/auth/login').send({ email: 'd@t.com', password: 'chuva-forte-sobre-a-serra' })
     let last = 0
     for (let i = 0; i <= limits.admin.max; i++) last = (await a.get('/api/users')).status
     expect(last).toBe(429) // antes do limite seria 403 (não é admin)

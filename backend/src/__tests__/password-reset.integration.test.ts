@@ -7,7 +7,7 @@ import { hashToken } from '../modules/auth/password-reset.service.js'
 
 const url = process.env.TEST_DATABASE_URL
 const EMAIL = 'reset@t.com'
-const OLD = 'password123'
+const OLD = 'chuva-forte-sobre-a-serra'
 const NEW = 'novaSenha456'
 
 describe.skipIf(!url)('Recuperação de senha (integração)', () => {
@@ -119,7 +119,7 @@ describe.skipIf(!url)('Recuperação de senha (integração)', () => {
 
   it('uso concorrente do mesmo token: só um reset vence', async () => {
     const token = await requestToken()
-    const results = await Promise.all([reset(token, 'senhaA12345'), reset(token, 'senhaB12345')])
+    const results = await Promise.all([reset(token, 'lua-cheia-no-sertao-A'), reset(token, 'lua-cheia-no-sertao-B')])
     expect(results.map((r) => r.status).sort()).toEqual([200, 400])
   })
 

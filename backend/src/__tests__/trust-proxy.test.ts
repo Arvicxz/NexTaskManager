@@ -20,7 +20,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('trustProxy + rate limit por IP 
     supertest(app.server)
       .post('/api/auth/register')
       .set('X-Forwarded-For', `203.0.113.${i}`)
-      .send({ name: 'U', email: `p${i}@t.com`, password: 'password123' })
+      .send({ name: 'U', email: `p${i}@t.com`, password: 'chuva-forte-sobre-a-serra' })
 
   it('sem trustProxy, X-Forwarded-For é ignorado (não dá para fugir do limite)', async () => {
     const app = await buildApp({ logger: false, trustProxy: false })

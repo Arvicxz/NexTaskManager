@@ -3,7 +3,7 @@ import supertest from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from '../app.js'
 
-const user = { name: 'Test User', email: 'test@example.com', password: 'password123' }
+const user = { name: 'Test User', email: 'test@example.com', password: 'chuva-forte-sobre-a-serra' }
 
 describe('Auth (integração)', () => {
   let app: FastifyInstance
