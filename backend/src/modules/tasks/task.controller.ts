@@ -52,7 +52,7 @@ export async function updateTaskHandler(
   const { prisma } = req.server
   const { task: existing } = await requireTaskAccess(prisma, req.session.user!, req.params.id)
   await assertTaskLinks(prisma, existing.projectId, parsed.data)
-  const task = await updateTask(prisma, req.params.id, parsed.data, req.session.user!.id)
+  const task = await updateTask(prisma, req.params.id, existing.projectId, parsed.data, req.session.user!.id)
   return reply.send(task)
 }
 
@@ -60,7 +60,7 @@ export async function deleteTaskHandler(
   req: FastifyRequest<{ Params: { id: string } }>,
   reply: FastifyReply
 ) {
-  await requireTaskDelete(req.server.prisma, req.session.user!, req.params.id)
-  await deleteTask(req.server.prisma, req.params.id)
+  const { task } = await requireTaskDelete(req.server.prisma, req.session.user!, req.params.id)
+  await deleteTask(req.server.prisma, req.params.id, task.projectId)
   return reply.status(204).send()
 }

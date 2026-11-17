@@ -63,6 +63,7 @@ export async function createTask(
 export async function updateTask(
   prisma: PrismaClient,
   id: string,
+  projectId: string,
   data: UpdateTaskInput,
   updatedByUserId: string
 ) {
@@ -72,7 +73,7 @@ export async function updateTask(
   delete safeData.projectId
 
   return prisma.task.update({
-    where: { id },
+    where: { id, projectId }, // escopo no projeto já autorizado
     data: {
       ...safeData,
       dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
@@ -84,10 +85,9 @@ export async function updateTask(
   })
 }
 
-export async function deleteTask(prisma: PrismaClient, id: string) {
-  const task = await prisma.task.findUnique({ where: { id } })
-  if (!task) {
+export async function deleteTask(prisma: PrismaClient, id: string, projectId: string) {
+  const { count } = await prisma.task.deleteMany({ where: { id, projectId } })
+  if (count === 0) {
     throw Object.assign(new Error('Tarefa não encontrada'), { statusCode: 404 })
   }
-  return prisma.task.delete({ where: { id } })
 }
