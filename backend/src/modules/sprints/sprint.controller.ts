@@ -5,8 +5,12 @@ import {
   createSprint,
   updateSprint,
   deleteSprint,
-  ConflictError,
 } from './sprint.service.js'
+import {
+  requireProjectMember,
+  requireProjectManager,
+  requireSprintAccess,
+} from '../../authorization/access.js'
 
 export async function listSprints(
   req: FastifyRequest<{ Querystring: { projectId?: string } }>,
@@ -16,6 +20,7 @@ export async function listSprints(
   if (!projectId) {
     return reply.status(400).send({ message: 'projectId é obrigatório' })
   }
+  await requireProjectMember(req.server.prisma, req.session.user!, projectId)
   const sprints = await getSprintsByProject(req.server.prisma, projectId)
   return reply.send(sprints)
 }
@@ -25,6 +30,7 @@ export async function createSprintHandler(req: FastifyRequest, reply: FastifyRep
   if (!parsed.success) {
     return reply.status(400).send({ message: parsed.error.issues[0].message })
   }
+  await requireProjectManager(req.server.prisma, req.session.user!, parsed.data.projectId)
   const sprint = await createSprint(req.server.prisma, parsed.data, req.session.user!.id)
   return reply.status(201).send(sprint)
 }
@@ -37,23 +43,16 @@ export async function updateSprintHandler(
   if (!parsed.success) {
     return reply.status(400).send({ message: parsed.error.issues[0].message })
   }
-  try {
-    const sprint = await updateSprint(req.server.prisma, req.params.id, parsed.data)
-    return reply.send(sprint)
-  } catch (err: any) {
-    const status = err instanceof ConflictError ? 409 : (err.statusCode ?? 500)
-    return reply.status(status).send({ message: err.message })
-  }
+  await requireSprintAccess(req.server.prisma, req.session.user!, req.params.id, 'manage')
+  const sprint = await updateSprint(req.server.prisma, req.params.id, parsed.data)
+  return reply.send(sprint)
 }
 
 export async function deleteSprintHandler(
   req: FastifyRequest<{ Params: { id: string } }>,
   reply: FastifyReply
 ) {
-  try {
-    await deleteSprint(req.server.prisma, req.params.id)
-    return reply.status(204).send()
-  } catch {
-    return reply.status(404).send({ message: 'Sprint não encontrada' })
-  }
+  await requireSprintAccess(req.server.prisma, req.session.user!, req.params.id, 'manage')
+  await deleteSprint(req.server.prisma, req.params.id)
+  return reply.status(204).send()
 }
