@@ -5,8 +5,12 @@ import {
   ForgotPasswordBodySchema,
   ResetPasswordBodySchema,
 } from './auth.schema.js'
-import { createPasswordResetToken, resetPassword } from './password-reset.service.js'
-import { env } from '../../config/env.js'
+import {
+  buildResetUrl,
+  createPasswordResetTokenForUser,
+  recordResetRequest,
+  resetPassword,
+} from './password-reset.service.js'
 import { registerUser, loginUser, revokeUserSessions } from './auth.service.js'
 import {
   hashIdentity,
@@ -113,7 +117,7 @@ export async function forgotPassword(req: FastifyRequest, reply: FastifyReply) {
     return reply.status(400).send({ message: parsed.error.issues[0].message })
   }
 
-  const generic = { message: 'Se o email estiver cadastrado, enviaremos as instruções de recuperação.' }
+  const generic = { message: 'Se o email estiver cadastrado, enviaremos as instruções de recuperação ou um administrador entrará em contato.' }
   const email = parsed.data.email.trim().toLowerCase()
   const emailId = hashIdentity(email)
 
@@ -125,10 +129,11 @@ export async function forgotPassword(req: FastifyRequest, reply: FastifyReply) {
   }
 
   try {
-    const created = await createPasswordResetToken(req.server.prisma, email)
-    if (created) {
-      const url = `${env.CORS_ORIGIN.replace(/\/$/, '')}/reset-password?token=${created.token}`
-      await req.server.mailer.sendPasswordReset(created.email, url)
+    // Sempre registra o pedido para o ADMIN atender; envia email só se houver provedor
+    const user = await recordResetRequest(req.server.prisma, email)
+    if (user && req.server.mailer) {
+      const { token } = await createPasswordResetTokenForUser(req.server.prisma, user.id)
+      await req.server.mailer.sendPasswordReset(user.email, buildResetUrl(token))
     }
   } catch (err) {
     // Falha interna não pode virar um sinal diferente para quem consulta

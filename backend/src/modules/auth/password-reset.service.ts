@@ -1,35 +1,47 @@
 import { createHash, randomBytes } from 'node:crypto'
 import bcrypt from 'bcrypt'
 import { PrismaClient } from '@prisma/client'
+import { env } from '../../config/env.js'
 
 const BCRYPT_ROUNDS = 12
 export const RESET_TOKEN_TTL_MS = 30 * 60 * 1000 // 30 minutos
+
+/** Link de redefinição apontando para a tela do frontend. */
+export const buildResetUrl = (token: string) =>
+  `${env.CORS_ORIGIN.replace(/\/$/, '')}/reset-password?token=${token}`
 
 /** Só o hash (SHA-256) do token vai para o banco; o token em claro existe apenas no link. */
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
 
 /**
- * Gera um token de recuperação para o email, se o usuário existir.
- * - Token: 32 bytes aleatórios (256 bits), base64url
- * - Tokens anteriores ainda pendentes do usuário são descartados (um válido por vez)
- * Retorna null quando o email não existe (o chamador responde igual nos dois casos).
+ * Registra o pedido de recuperação ("esqueci a senha") para o ADMIN atender.
+ * Idempotente: um pedido pendente por usuário. Retorna null se o email não existe
+ * (o chamador responde igual nos dois casos).
  */
-export async function createPasswordResetToken(prisma: PrismaClient, email: string) {
+export async function recordResetRequest(prisma: PrismaClient, email: string) {
   const user = await prisma.user.findUnique({ where: { email }, select: { id: true, email: true } })
   if (!user) return null
+  await prisma.passwordResetRequest.upsert({
+    where: { userId: user.id },
+    update: {},
+    create: { userId: user.id },
+  })
+  return user
+}
 
+/**
+ * Gera um token de recuperação para o usuário.
+ * - Token: 32 bytes aleatórios (256 bits), base64url; só o hash vai ao banco
+ * - Tokens anteriores do usuário são descartados (um válido por vez)
+ */
+export async function createPasswordResetTokenForUser(prisma: PrismaClient, userId: string) {
   const token = randomBytes(32).toString('base64url')
+  const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS)
   await prisma.$transaction([
-    prisma.passwordResetToken.deleteMany({ where: { userId: user.id } }),
-    prisma.passwordResetToken.create({
-      data: {
-        userId: user.id,
-        tokenHash: hashToken(token),
-        expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
-      },
-    }),
+    prisma.passwordResetToken.deleteMany({ where: { userId } }),
+    prisma.passwordResetToken.create({ data: { userId, tokenHash: hashToken(token), expiresAt } }),
   ])
-  return { token, email: user.email }
+  return { token, expiresAt }
 }
 
 /**
@@ -57,6 +69,7 @@ export async function resetPassword(prisma: PrismaClient, token: string, newPass
       data: { password: hashedPassword, sessionVersion: { increment: 1 } },
     })
     await tx.passwordResetToken.deleteMany({ where: { userId: record.userId, id: { not: record.id } } })
+    await tx.passwordResetRequest.deleteMany({ where: { userId: record.userId } }) // pedido atendido
     return true
   })
 }

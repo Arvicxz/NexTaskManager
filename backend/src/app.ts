@@ -6,7 +6,7 @@ import sessionPlugin from './plugins/session.js'
 import { authenticate } from './hooks/authenticate.js'
 import { env } from './config/env.js'
 import { parseTrustProxy } from './config/trust-proxy.js'
-import { createLogMailer, type Mailer } from './mail/mailer.js'
+import type { Mailer } from './mail/mailer.js'
 import { createResendMailer } from './mail/resend.mailer.js'
 import { HttpError } from './authorization/access.js'
 import { authRoutes } from './modules/auth/auth.routes.js'
@@ -39,10 +39,11 @@ export async function buildApp(opts: { logger?: boolean; trustProxy?: boolean | 
       .send({ message: status >= 500 ? 'Erro interno do servidor' : (err as Error).message })
   })
 
+  // Email é opcional: sem chave do Resend, o reset é feito por um ADMIN (link manual)
   const defaultMailer =
     env.RESEND_API_KEY && env.NODE_ENV !== 'test'
       ? createResendMailer({ apiKey: env.RESEND_API_KEY, from: env.MAIL_FROM })
-      : createLogMailer(fastify.log, env.NODE_ENV === 'production')
+      : null
   fastify.decorate('mailer', opts.mailer ?? defaultMailer)
 
   // Ordem importa: cors → prisma → redis → session → hooks → rotas
