@@ -11,5 +11,6 @@ export interface Mailer {
 declare module 'fastify' {
   interface FastifyInstance {
     mailer: Mailer | null
+    breachChecker: (password: string) => Promise<boolean>
   }
 }

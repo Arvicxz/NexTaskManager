@@ -14,6 +14,8 @@ const EnvSchema = z.object({
   TRUST_PROXY: z.string().optional(),
   // Email via Resend (opcional): sem RESEND_API_KEY a recuperação é assistida por ADMIN
   RESEND_API_KEY: z.string().min(1).optional(),
+  // Recusa senhas vazadas via Have I Been Pwned (k-anonymity; fail-open). Desligado em testes.
+  PASSWORD_BREACH_CHECK: z.enum(['true', 'false']).default('true'),
   MAIL_FROM: z.string().min(3).default('NexTask <onboarding@resend.dev>'),
 })
 
