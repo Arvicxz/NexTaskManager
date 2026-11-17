@@ -6,6 +6,7 @@ import sessionPlugin from './plugins/session.js'
 import { authenticate } from './hooks/authenticate.js'
 import { env } from './config/env.js'
 import { parseTrustProxy } from './config/trust-proxy.js'
+import { createLogMailer, type Mailer } from './mail/mailer.js'
 import { HttpError } from './authorization/access.js'
 import { authRoutes } from './modules/auth/auth.routes.js'
 import { projectRoutes } from './modules/projects/project.routes.js'
@@ -18,7 +19,7 @@ import { commentRoutes } from './modules/comments/comment.routes.js'
  * Factory do app Fastify: registra plugins e rotas, mas não chama listen().
  * Usada pelo server.ts (produção/dev) e pelos testes de integração.
  */
-export async function buildApp(opts: { logger?: boolean; trustProxy?: boolean | string[] } = {}) {
+export async function buildApp(opts: { logger?: boolean; trustProxy?: boolean | string[]; mailer?: Mailer } = {}) {
   const fastify = Fastify({
     logger: opts.logger ?? true,
     // req.ip (usado no rate limiting) só considera X-Forwarded-For de proxies confiáveis
@@ -36,6 +37,8 @@ export async function buildApp(opts: { logger?: boolean; trustProxy?: boolean | 
       .status(status)
       .send({ message: status >= 500 ? 'Erro interno do servidor' : (err as Error).message })
   })
+
+  fastify.decorate('mailer', opts.mailer ?? createLogMailer(fastify.log, env.NODE_ENV === 'production'))
 
   // Ordem importa: cors → prisma → redis → session → hooks → rotas
   await fastify.register(corsPlugin)
