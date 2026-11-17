@@ -3,6 +3,7 @@ import {
   listAllUsers,
   deleteUserHandler,
   changeRoleHandler,
+  revokeSessionsHandler,
   listResetRequestsHandler,
   createResetLinkHandler,
 } from './user.controller.js'
@@ -15,6 +16,7 @@ export async function userRoutes(fastify: FastifyInstance) {
   fastify.get('/', listAllUsers)
   fastify.delete('/:id', deleteUserHandler)
   fastify.patch('/:id/role', changeRoleHandler)
+  fastify.post('/:id/revoke-sessions', revokeSessionsHandler)
   fastify.get('/reset-requests', listResetRequestsHandler)
   fastify.post('/:id/reset-link', createResetLinkHandler)
 }

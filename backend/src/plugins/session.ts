@@ -100,7 +100,7 @@ export default fp(async (fastify) => {
       secure: env.NODE_ENV === 'production',
       httpOnly: true,
       sameSite: 'lax',
-      maxAge: 86400000, // 24h em ms
+      maxAge: env.SESSION_ABSOLUTE_HOURS * 3_600_000, // teto absoluto; também define o TTL no Redis
     },
     store: buildRedisStore(fastify.redis),
     saveUninitialized: false,

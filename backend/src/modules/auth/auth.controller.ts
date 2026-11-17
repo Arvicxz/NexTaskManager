@@ -21,6 +21,7 @@ import {
   safeReset,
 } from '../../security/rate-limit.js'
 import { refreshSessionUser } from '../../hooks/authenticate.js'
+import { startSession } from '../../security/session-policy.js'
 import { audit } from '../../audit/audit.js'
 
 export async function register(req: FastifyRequest, reply: FastifyReply) {
@@ -74,13 +75,12 @@ export async function login(req: FastifyRequest, reply: FastifyReply) {
 
   await safeReset(req, limits.loginEmail, emailId)
 
-  req.session.user = {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role as 'ADMIN' | 'MANAGER' | 'MEMBER',
-  }
-  req.session.sessionVersion = user.sessionVersion
+  // Novo ID de sessão a cada login (anti fixation); o cookie anterior deixa de valer
+  await startSession(
+    req,
+    { id: user.id, name: user.name, email: user.email, role: user.role as 'ADMIN' | 'MANAGER' | 'MEMBER' },
+    user.sessionVersion,
+  )
   await audit(req, { action: 'LOGIN', outcome: 'SUCCESS' })
 
   const { sessionVersion: _v, ...publicUser } = user

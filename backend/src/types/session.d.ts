@@ -9,5 +9,9 @@ declare module '@fastify/session' {
       role: 'ADMIN' | 'MANAGER' | 'MEMBER'
     }
     sessionVersion?: number
+    createdAt?: number // login (ms) — expiração absoluta
+    lastSeen?: number // último uso (ms) — expiração por inatividade
+    uaHash?: string // impressão digital do navegador — detecção de sessão roubada
+    ip?: string
   }
 }

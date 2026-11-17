@@ -114,3 +114,25 @@ export async function createResetLinkHandler(
   await audit(req, { ...event, outcome: 'SUCCESS' })
   return reply.send({ url: buildResetUrl(token), expiresAt })
 }
+
+/** Revogação global: encerra todas as sessões de um usuário (ex.: conta comprometida). */
+export async function revokeSessionsHandler(
+  req: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply
+) {
+  const event = { action: 'SESSIONS_REVOKED', targetUserId: req.params.id } as const
+  if (req.session.user!.role !== 'ADMIN') {
+    await audit(req, { ...event, outcome: 'DENIED' })
+    return reply.status(403).send({ message: 'Acesso negado' })
+  }
+  const { count } = await req.server.prisma.user.updateMany({
+    where: { id: req.params.id },
+    data: { sessionVersion: { increment: 1 } },
+  })
+  if (count === 0) {
+    await audit(req, { ...event, outcome: 'FAILURE', metadata: { reason: 'not_found' } })
+    return reply.status(404).send({ message: 'Usuário não encontrado' })
+  }
+  await audit(req, { ...event, outcome: 'SUCCESS', metadata: { reason: 'admin_revoke' } })
+  return reply.status(204).send()
+}

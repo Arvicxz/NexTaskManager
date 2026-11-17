@@ -1,4 +1,5 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
+import { enforceSessionPolicy } from '../security/session-policy.js'
 
 /**
  * Revalida a sessão contra o banco (1 consulta por PK):
@@ -19,6 +20,8 @@ export async function refreshSessionUser(req: FastifyRequest): Promise<boolean> 
     await req.session.destroy()
     return false
   }
+
+  if (!(await enforceSessionPolicy(req))) return false
 
   if (
     current.role !== sessionUser.role ||
