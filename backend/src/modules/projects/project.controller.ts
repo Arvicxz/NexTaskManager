@@ -7,6 +7,7 @@ import {
   updateProject,
   deleteProject,
 } from './project.service.js'
+import { requireProjectMember, requireProjectManager } from '../../authorization/access.js'
 
 export async function listProjects(req: FastifyRequest, reply: FastifyReply) {
   const { id: userId, role } = req.session.user!
@@ -37,6 +38,7 @@ export async function getProjectHandler(
   req: FastifyRequest<{ Params: { id: string } }>,
   reply: FastifyReply
 ) {
+  await requireProjectMember(req.server.prisma, req.session.user!, req.params.id)
   const project = await getProjectById(req.server.prisma, req.params.id)
   if (!project) {
     return reply.status(404).send({ message: 'Projeto não encontrado' })
@@ -48,39 +50,22 @@ export async function updateProjectHandler(
   req: FastifyRequest<{ Params: { id: string } }>,
   reply: FastifyReply
 ) {
-  const { role } = req.session.user!
-
-  if (role === 'MEMBER') {
-    return reply.status(403).send({ message: 'Sem permissão para editar projetos' })
-  }
+  await requireProjectManager(req.server.prisma, req.session.user!, req.params.id)
 
   const parsed = UpdateProjectSchema.safeParse(req.body)
   if (!parsed.success) {
     return reply.status(400).send({ message: parsed.error.issues[0].message })
   }
 
-  try {
-    const project = await updateProject(req.server.prisma, req.params.id, parsed.data)
-    return reply.send(project)
-  } catch {
-    return reply.status(404).send({ message: 'Projeto não encontrado' })
-  }
+  const project = await updateProject(req.server.prisma, req.params.id, parsed.data)
+  return reply.send(project)
 }
 
 export async function deleteProjectHandler(
   req: FastifyRequest<{ Params: { id: string } }>,
   reply: FastifyReply
 ) {
-  const { role } = req.session.user!
-
-  if (role === 'MEMBER') {
-    return reply.status(403).send({ message: 'Sem permissão para deletar projetos' })
-  }
-
-  try {
-    await deleteProject(req.server.prisma, req.params.id)
-    return reply.status(204).send()
-  } catch {
-    return reply.status(404).send({ message: 'Projeto não encontrado' })
-  }
+  await requireProjectManager(req.server.prisma, req.session.user!, req.params.id)
+  await deleteProject(req.server.prisma, req.params.id)
+  return reply.status(204).send()
 }
