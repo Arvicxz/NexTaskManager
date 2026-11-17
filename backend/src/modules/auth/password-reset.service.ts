@@ -8,7 +8,7 @@ export const RESET_TOKEN_TTL_MS = 30 * 60 * 1000 // 30 minutos
 
 /** Link de redefinição apontando para a tela do frontend. */
 export const buildResetUrl = (token: string) =>
-  `${env.CORS_ORIGIN.replace(/\/$/, '')}/reset-password?token=${token}`
+  `${env.CORS_ORIGINS[0]}/reset-password?token=${token}`
 
 /** Só o hash (SHA-256) do token vai para o banco; o token em claro existe apenas no link. */
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
