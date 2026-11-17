@@ -25,3 +25,12 @@ export async function deleteUser(prisma: PrismaClient, id: string) {
   }
   await prisma.user.delete({ where: { id } })
 }
+
+/** Pedidos de recuperação de senha pendentes, do mais antigo ao mais novo. */
+export async function listResetRequests(prisma: PrismaClient) {
+  const rows = await prisma.passwordResetRequest.findMany({
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, createdAt: true, user: { select: { id: true, name: true, email: true } } },
+  })
+  return rows.map((r) => ({ id: r.id, createdAt: r.createdAt, user: r.user }))
+}
