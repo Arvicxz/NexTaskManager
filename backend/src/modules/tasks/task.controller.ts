@@ -1,6 +1,12 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
 import { CreateTaskSchema, UpdateTaskSchema } from './task.schema.js'
 import { getTasks, createTask, updateTask, deleteTask } from './task.service.js'
+import {
+  requireProjectMember,
+  requireTaskAccess,
+  requireTaskDelete,
+  assertTaskLinks,
+} from '../../authorization/access.js'
 
 export async function listTasks(
   req: FastifyRequest<{
@@ -12,6 +18,7 @@ export async function listTasks(
   if (!projectId) {
     return reply.status(400).send({ message: 'projectId é obrigatório' })
   }
+  await requireProjectMember(req.server.prisma, req.session.user!, projectId)
   const result = await getTasks(req.server.prisma, {
     projectId,
     sprintId,
@@ -27,7 +34,10 @@ export async function createTaskHandler(req: FastifyRequest, reply: FastifyReply
   if (!parsed.success) {
     return reply.status(400).send({ message: parsed.error.issues[0].message })
   }
-  const task = await createTask(req.server.prisma, parsed.data, req.session.user!.id)
+  const { prisma } = req.server
+  await requireProjectMember(prisma, req.session.user!, parsed.data.projectId)
+  await assertTaskLinks(prisma, parsed.data.projectId, parsed.data)
+  const task = await createTask(prisma, parsed.data, req.session.user!.id)
   return reply.status(201).send(task)
 }
 
@@ -39,27 +49,18 @@ export async function updateTaskHandler(
   if (!parsed.success) {
     return reply.status(400).send({ message: parsed.error.issues[0].message })
   }
-  try {
-    const task = await updateTask(
-      req.server.prisma,
-      req.params.id,
-      parsed.data,
-      req.session.user!.id
-    )
-    return reply.send(task)
-  } catch (err: any) {
-    return reply.status(err.statusCode ?? 500).send({ message: err.message })
-  }
+  const { prisma } = req.server
+  const { task: existing } = await requireTaskAccess(prisma, req.session.user!, req.params.id)
+  await assertTaskLinks(prisma, existing.projectId, parsed.data)
+  const task = await updateTask(prisma, req.params.id, parsed.data, req.session.user!.id)
+  return reply.send(task)
 }
 
 export async function deleteTaskHandler(
   req: FastifyRequest<{ Params: { id: string } }>,
   reply: FastifyReply
 ) {
-  try {
-    await deleteTask(req.server.prisma, req.params.id)
-    return reply.status(204).send()
-  } catch (err: any) {
-    return reply.status(err.statusCode ?? 500).send({ message: err.message })
-  }
+  await requireTaskDelete(req.server.prisma, req.session.user!, req.params.id)
+  await deleteTask(req.server.prisma, req.params.id)
+  return reply.status(204).send()
 }
