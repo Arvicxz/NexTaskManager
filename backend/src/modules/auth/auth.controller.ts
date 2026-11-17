@@ -27,6 +27,17 @@ export async function register(req: FastifyRequest, reply: FastifyReply) {
 }
 
 export async function login(req: FastifyRequest, reply: FastifyReply) {
+  // TEMPORÁRIO: diagnóstico de TRUST_PROXY (remover após configurar). Ativa só com DEBUG_PROXY_LOG=true
+  if (process.env.DEBUG_PROXY_LOG === 'true') {
+    req.log.warn(
+      {
+        remoteAddress: req.socket.remoteAddress,
+        xForwardedFor: req.headers['x-forwarded-for'],
+        reqIp: req.ip,
+      },
+      'DEBUG_PROXY_LOG',
+    )
+  }
   const parsed = LoginBodySchema.safeParse(req.body)
   if (!parsed.success) {
     return reply.status(400).send({ message: parsed.error.issues[0].message })
