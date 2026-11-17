@@ -53,6 +53,16 @@ model User {
   comments      Comment[]
   sprints       Sprint[]
   passwordResetTokens PasswordResetToken[]
+  passwordResetRequest PasswordResetRequest?
+}
+
+// Pedido de recuperação feito pelo usuário ("esqueci a senha"); um ADMIN o atende gerando um link
+model PasswordResetRequest {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 // Guarda apenas o HASH do token (o token em claro só existe no link enviado por email)
