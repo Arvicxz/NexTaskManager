@@ -4,6 +4,7 @@ import prismaPlugin from './plugins/prisma.js'
 import redisPlugin from './plugins/redis.js'
 import sessionPlugin from './plugins/session.js'
 import { authenticate } from './hooks/authenticate.js'
+import { HttpError } from './authorization/access.js'
 import { authRoutes } from './modules/auth/auth.routes.js'
 import { projectRoutes } from './modules/projects/project.routes.js'
 import { userRoutes } from './modules/users/user.routes.js'
@@ -17,6 +18,18 @@ import { commentRoutes } from './modules/comments/comment.routes.js'
  */
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const fastify = Fastify({ logger: opts.logger ?? true })
+
+  // Erros de autorização/negócio (HttpError) viram resposta HTTP com o status correto
+  fastify.setErrorHandler((err, req, reply) => {
+    if (err instanceof HttpError) {
+      return reply.status(err.statusCode).send({ message: err.message })
+    }
+    req.log.error(err)
+    const status = (err as { statusCode?: number }).statusCode ?? 500
+    return reply
+      .status(status)
+      .send({ message: status >= 500 ? 'Erro interno do servidor' : (err as Error).message })
+  })
 
   // Ordem importa: cors → prisma → redis → session → hooks → rotas
   await fastify.register(corsPlugin)
