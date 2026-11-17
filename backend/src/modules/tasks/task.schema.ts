@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { pageField, takeField, MAX_TASK_TAKE } from '../../common/pagination.js'
 
 const TaskStatusEnum = z.enum(['backlog', 'todo', 'doing', 'testing', 'review', 'done'])
 const TaskPriorityEnum = z.enum(['low', 'medium', 'high'])
@@ -23,8 +24,8 @@ export const ListTasksQuerySchema = z.object({
   projectId: z.string().uuid('projectId deve ser um UUID válido'),
   sprintId: z.string().uuid('sprintId deve ser um UUID válido').optional(),
   status: TaskStatusEnum.optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  take: z.coerce.number().int().min(1).max(500).default(50),
+  page: pageField,
+  take: takeField(MAX_TASK_TAKE, 50),
 })
 
 export type CreateTaskInput = z.infer<typeof CreateTaskSchema>
