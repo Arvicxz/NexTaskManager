@@ -229,4 +229,67 @@ describe.skipIf(!url)('Autorização por recurso (integração)', () => {
       expect(res.status).toBe(404)
     })
   })
+
+  describe('negativos: acesso cruzado sem efeito colateral', () => {
+    it('usuário A não lê projeto do usuário B (e vice-versa)', async () => {
+      expect((await owner.get(`/api/projects/${ids.otherProjectId}`)).status).toBe(404)
+      expect((await otherManager.get(`/api/projects/${ids.projectId}`)).status).toBe(404)
+      expect((await member.get(`/api/projects/${ids.otherProjectId}`)).status).toBe(404)
+    })
+
+    it('membro não altera nem exclui o projeto', async () => {
+      const path = `/api/projects/${ids.projectId}`
+      expect((await member.put(path).send({ name: 'hack' })).status).toBe(403)
+      expect((await member.delete(path)).status).toBe(403)
+      const p = await prisma.project.findUnique({ where: { id: ids.projectId } })
+      expect(p?.name).toBe('P1')
+    })
+
+    it('manager não altera nem exclui projeto de outro manager', async () => {
+      const path = `/api/projects/${ids.otherProjectId}`
+      expect((await owner.put(path).send({ name: 'hack' })).status).toBe(404)
+      expect((await owner.delete(path)).status).toBe(404)
+      const p = await prisma.project.findUnique({ where: { id: ids.otherProjectId } })
+      expect(p?.name).toBe('P2')
+    })
+
+    it('usuário não cria tarefa em projeto externo', async () => {
+      const body = { title: 'intrusa', projectId: ids.otherProjectId }
+      expect((await owner.post('/api/tasks').send(body)).status).toBe(404)
+      expect((await member.post('/api/tasks').send(body)).status).toBe(404)
+      expect(await prisma.task.count({ where: { projectId: ids.otherProjectId } })).toBe(0)
+    })
+
+    it('usuário não edita nem exclui tarefa externa', async () => {
+      const path = `/api/tasks/${ids.taskId}`
+      expect((await otherManager.put(path).send({ title: 'hack' })).status).toBe(404)
+      expect((await otherManager.delete(path)).status).toBe(404)
+      const t = await prisma.task.findUnique({ where: { id: ids.taskId } })
+      expect(t?.title).toBe('T1')
+    })
+
+    it('usuário não exclui nem altera sprint externa', async () => {
+      const path = `/api/sprints/${ids.sprintId}`
+      expect((await otherManager.put(path).send({ name: 'hack' })).status).toBe(404)
+      expect((await otherManager.delete(path)).status).toBe(404)
+      const s = await prisma.sprint.findUnique({ where: { id: ids.sprintId } })
+      expect(s?.name).toBe('S1')
+    })
+
+    it('usuário não cria sprint em projeto externo', async () => {
+      const res = await owner
+        .post('/api/sprints')
+        .send({ name: 'intrusa', projectId: ids.otherProjectId })
+      expect(res.status).toBe(404)
+      expect(await prisma.sprint.count({ where: { projectId: ids.otherProjectId } })).toBe(1)
+    })
+
+    it('usuário não lê nem cria comentário fora do projeto', async () => {
+      const path = `/api/tasks/${ids.taskId}/comments`
+      expect((await otherManager.get(path)).status).toBe(404)
+      expect((await otherManager.post(path).send({ text: 'intruso' })).status).toBe(404)
+      expect((await outsider.post(path).send({ text: 'intruso' })).status).toBe(404)
+      expect(await prisma.comment.count({ where: { taskId: ids.taskId } })).toBe(0)
+    })
+  })
 })
