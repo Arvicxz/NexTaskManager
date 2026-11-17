@@ -2,6 +2,8 @@ import { createBrowserRouter, Navigate } from 'react-router'
 import { ProtectedRoute } from '../ProtectedRoute'
 import LoginPage from '../features/auth/LoginPage'
 import RegisterPage from '../features/auth/RegisterPage'
+import ForgotPasswordPage from '../features/auth/ForgotPasswordPage'
+import ResetPasswordPage from '../features/auth/ResetPasswordPage'
 import { Layout } from '../components/Layout'
 import KanbanPage from '../features/kanban/KanbanPage'
 import BacklogPage from '../features/backlog/BacklogPage'
@@ -13,6 +15,8 @@ export const router = createBrowserRouter([
   // Rotas públicas
   { path: '/login', element: <LoginPage /> },
   { path: '/register', element: <RegisterPage /> },
+  { path: '/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/reset-password', element: <ResetPasswordPage /> },
 
   // Rotas protegidas
   {

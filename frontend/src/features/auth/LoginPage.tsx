@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { z } from 'zod'
 import api from '../../lib/api'
 import { useAuthStore } from '../../store/authStore'
@@ -14,6 +14,7 @@ type FormErrors = Partial<Record<'email' | 'password', string>>
 
 export default function LoginPage() {
   const navigate = useNavigate()
+  const passwordReset = (useLocation().state as { passwordReset?: boolean } | null)?.passwordReset
   const setUser = useAuthStore((s) => s.setUser)
 
   const [email, setEmail] = useState('')
@@ -55,6 +56,12 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-md">
         <h1 className="mb-6 text-2xl font-bold text-gray-900">Entrar no NexTask Manager</h1>
+
+        {passwordReset && (
+          <p className="mb-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700" role="status">
+            Senha alterada com sucesso. Entre com a nova senha.
+          </p>
+        )}
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {/* Email */}
@@ -118,6 +125,12 @@ export default function LoginPage() {
         </form>
 
         <p className="mt-4 text-center text-sm text-gray-600">
+          <Link to="/forgot-password" className="font-medium text-blue-600 hover:underline">
+            Esqueci minha senha
+          </Link>
+        </p>
+
+        <p className="mt-2 text-center text-sm text-gray-600">
           Não tem conta?{' '}
           <Link to="/register" className="font-medium text-blue-600 hover:underline">
             Criar conta
