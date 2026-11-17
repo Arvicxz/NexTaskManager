@@ -53,7 +53,7 @@ O NexTask Manager é uma aplicação full-stack de gerenciamento de projetos em 
 | Cliente do banco | @prisma/client | 6.x |
 | Sessões | @fastify/session + @fastify/cookie | latest |
 | Cliente Redis | ioredis | 6.x |
-| Store de sessão | connect-redis | 10.x |
+| Store de sessão | store customizada sobre ioredis | - |
 | CORS | @fastify/cors | latest |
 | Hash de senha | bcrypt | 6.x |
 | Validação | Zod (via @nextask/types) | 4.x |

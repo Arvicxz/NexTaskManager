@@ -92,7 +92,7 @@ backend/
 │   ├── plugins/
 │   │   ├── prisma.ts               # Registra PrismaClient como fastify.prisma
 │   │   ├── redis.ts                # Registra ioredis como fastify.redis
-│   │   ├── session.ts              # Configura @fastify/session com connect-redis
+│   │   ├── session.ts              # Configura @fastify/session com store customizada (ioredis)
 │   │   └── cors.ts                 # Configura @fastify/cors
 │   ├── hooks/
 │   │   └── authenticate.ts         # Hook onRequest — protege todas as rotas (exceto /api/auth)
