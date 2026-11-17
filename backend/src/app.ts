@@ -1,4 +1,5 @@
 import Fastify from 'fastify'
+import { randomUUID } from 'node:crypto'
 import corsPlugin from './plugins/cors.js'
 import prismaPlugin from './plugins/prisma.js'
 import redisPlugin from './plugins/redis.js'
@@ -25,6 +26,16 @@ export async function buildApp(opts: { logger?: boolean; trustProxy?: boolean | 
     logger: opts.logger ?? true,
     // req.ip (usado no rate limiting) só considera X-Forwarded-For de proxies confiáveis
     trustProxy: opts.trustProxy ?? parseTrustProxy(env.TRUST_PROXY),
+    // ID de correlação: aceita x-request-id do proxy só se for seguro (evita log injection)
+    requestIdHeader: false,
+    genReqId: (req) => {
+      const incoming = req.headers['x-request-id']
+      return typeof incoming === 'string' && /^[\w-]{8,64}$/.test(incoming) ? incoming : randomUUID()
+    },
+  })
+
+  fastify.addHook('onSend', async (req, reply) => {
+    reply.header('x-request-id', req.id)
   })
 
   // Erros de autorização/negócio (HttpError) viram resposta HTTP com o status correto
