@@ -1,5 +1,6 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
 import { z } from 'zod'
+import { parsePage } from '../../common/pagination.js'
 import { audit } from '../../audit/audit.js'
 import { getAllUsers, deleteUser, listResetRequests } from './user.service.js'
 import {
@@ -11,7 +12,9 @@ export async function listAllUsers(req: FastifyRequest, reply: FastifyReply) {
   if (req.session.user!.role !== 'ADMIN') {
     return reply.status(403).send({ message: 'Acesso negado' })
   }
-  const users = await getAllUsers(req.server.prisma)
+  const page = parsePage(req.query)
+  if ('error' in page) return reply.status(400).send({ message: page.error })
+  const users = await getAllUsers(req.server.prisma, page)
   return reply.send(users)
 }
 
@@ -81,7 +84,9 @@ export async function listResetRequestsHandler(req: FastifyRequest, reply: Fasti
   if (req.session.user!.role !== 'ADMIN') {
     return reply.status(403).send({ message: 'Acesso negado' })
   }
-  return reply.send(await listResetRequests(req.server.prisma))
+  const page = parsePage(req.query)
+  if ('error' in page) return reply.status(400).send({ message: page.error })
+  return reply.send(await listResetRequests(req.server.prisma, page))
 }
 
 /**

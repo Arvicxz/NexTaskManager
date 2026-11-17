@@ -1,3 +1,4 @@
+import { parsePage } from '../../common/pagination.js'
 import { FastifyRequest, FastifyReply } from 'fastify'
 import { CreateSprintSchema, UpdateSprintSchema } from './sprint.schema.js'
 import {
@@ -22,7 +23,9 @@ export async function listSprints(
     return reply.status(400).send({ message: 'projectId é obrigatório' })
   }
   await requireProjectMember(req.server.prisma, req.session.user!, projectId)
-  const sprints = await getSprintsByProject(req.server.prisma, projectId)
+  const page = parsePage(req.query)
+  if ('error' in page) return reply.status(400).send({ message: page.error })
+  const sprints = await getSprintsByProject(req.server.prisma, projectId, page)
   return reply.send(sprints)
 }
 

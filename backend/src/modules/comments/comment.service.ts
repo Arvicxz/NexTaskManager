@@ -4,13 +4,14 @@ function taskNotFound() {
   return Object.assign(new Error('Tarefa não encontrada'), { statusCode: 404 })
 }
 
-export async function getCommentsByTask(prisma: PrismaClient, taskId: string) {
+export async function getCommentsByTask(prisma: PrismaClient, taskId: string, p: { skip: number; take: number }) {
   const task = await prisma.task.findUnique({ where: { id: taskId } })
   if (!task) throw taskNotFound()
 
   return prisma.comment.findMany({
     where: { taskId },
-    orderBy: { createdAt: 'asc' },
+    ...p,
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     include: {
       author: { select: { id: true, name: true } },
     },

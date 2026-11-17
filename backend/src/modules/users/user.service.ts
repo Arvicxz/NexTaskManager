@@ -5,8 +5,9 @@ import { PrismaClient } from '@prisma/client'
  * Usado pelo frontend para popular o multi-select de membros no ProjectModal
  * e pela UsersPage de administração.
  */
-export async function getAllUsers(prisma: PrismaClient) {
+export async function getAllUsers(prisma: PrismaClient, p: { skip: number; take: number }) {
   return prisma.user.findMany({
+    ...p,
     select: {
       id: true,
       name: true,
@@ -14,7 +15,7 @@ export async function getAllUsers(prisma: PrismaClient) {
       role: true,
       createdAt: true,
     },
-    orderBy: { name: 'asc' },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
   })
 }
 
@@ -27,8 +28,9 @@ export async function deleteUser(prisma: PrismaClient, id: string) {
 }
 
 /** Pedidos de recuperação de senha pendentes, do mais antigo ao mais novo. */
-export async function listResetRequests(prisma: PrismaClient) {
+export async function listResetRequests(prisma: PrismaClient, p: { skip: number; take: number }) {
   const rows = await prisma.passwordResetRequest.findMany({
+    ...p,
     orderBy: { createdAt: 'asc' },
     select: { id: true, createdAt: true, user: { select: { id: true, name: true, email: true } } },
   })

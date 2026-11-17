@@ -1,4 +1,5 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
+import { parsePage } from '../../common/pagination.js'
 import { CreateCommentSchema } from './comment.schema.js'
 import { getCommentsByTask, createComment } from './comment.service.js'
 import { requireTaskAccess } from '../../authorization/access.js'
@@ -8,7 +9,9 @@ export async function listComments(
   reply: FastifyReply
 ) {
   await requireTaskAccess(req.server.prisma, req.session.user!, req.params.id)
-  const comments = await getCommentsByTask(req.server.prisma, req.params.id)
+  const page = parsePage(req.query)
+  if ('error' in page) return reply.status(400).send({ message: page.error })
+  const comments = await getCommentsByTask(req.server.prisma, req.params.id, page)
   return reply.send(comments)
 }
 

@@ -1,3 +1,4 @@
+import { MAX_TAKE } from '../../common/pagination.js'
 import { PrismaClient } from '@prisma/client'
 import { CreateProjectInput, UpdateProjectInput } from './project.schema.js'
 import {
@@ -13,9 +14,10 @@ import {
  * - ADMIN: todos
  * - MANAGER / MEMBER: projetos que possui ou em que é membro
  */
-export async function getProjectsByUser(prisma: PrismaClient, user: SessionUser) {
+export async function getProjectsByUser(prisma: PrismaClient, user: SessionUser, p: { skip: number; take: number }) {
   return prisma.project.findMany({
     where: projectReadWhere(user),
+    ...p,
     orderBy: { createdAt: 'desc' },
     include: { _count: { select: { tasks: true, members: true } } },
   })
@@ -83,12 +85,14 @@ export async function getProjectById(
       }),
       prisma.projectMember.findMany({
         where: { projectId: id },
+        take: MAX_TAKE,
         include: {
           user: { select: { id: true, name: true, email: true, role: true } },
         },
       }),
       prisma.sprint.findMany({
         where: { projectId: id },
+        take: MAX_TAKE,
         orderBy: { createdAt: 'desc' },
       }),
     ])

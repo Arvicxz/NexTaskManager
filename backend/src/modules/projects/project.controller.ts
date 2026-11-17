@@ -1,3 +1,4 @@
+import { parsePage } from '../../common/pagination.js'
 import { FastifyRequest, FastifyReply } from 'fastify'
 import { CreateProjectSchema, UpdateProjectSchema } from './project.schema.js'
 import {
@@ -11,7 +12,9 @@ import { HttpError, requireProjectMember, requireProjectManager } from '../../au
 import { audit, withAudit } from '../../audit/audit.js'
 
 export async function listProjects(req: FastifyRequest, reply: FastifyReply) {
-  const projects = await getProjectsByUser(req.server.prisma, req.session.user!)
+  const page = parsePage(req.query)
+  if ('error' in page) return reply.status(400).send({ message: page.error })
+  const projects = await getProjectsByUser(req.server.prisma, req.session.user!, page)
   return reply.send(projects)
 }
 

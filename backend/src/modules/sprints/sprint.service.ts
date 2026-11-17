@@ -9,9 +9,10 @@ export class ConflictError extends Error {
   }
 }
 
-export async function getSprintsByProject(prisma: PrismaClient, projectId: string) {
+export async function getSprintsByProject(prisma: PrismaClient, projectId: string, p: { skip: number; take: number }) {
   return prisma.sprint.findMany({
     where: { projectId },
+    ...p,
     orderBy: { createdAt: 'desc' },
   })
 }
