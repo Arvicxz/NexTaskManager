@@ -100,6 +100,8 @@ export default fp(async (fastify) => {
       secure: env.NODE_ENV === 'production',
       httpOnly: true,
       sameSite: 'lax',
+      path: '/api', // não envia o cookie para rotas fora da API (ex.: /health)
+      // domain omitido de propósito: cookie "host-only", não vaza para subdomínios
       maxAge: env.SESSION_ABSOLUTE_HOURS * 3_600_000, // teto absoluto; também define o TTL no Redis
     },
     store: buildRedisStore(fastify.redis),

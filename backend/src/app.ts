@@ -39,6 +39,19 @@ export async function buildApp(opts: { logger?: boolean; trustProxy?: boolean | 
     reply.header('x-request-id', req.id)
   })
 
+  // Produção: HTTPS obrigatório (TLS termina no proxy confiável; ver TRUST_PROXY) + HSTS
+  if (env.NODE_ENV === 'production') {
+    fastify.addHook('onRequest', async (req, reply) => {
+      if (req.url === '/health') return // health check do orquestrador costuma ser http interno
+      if (req.protocol !== 'https') {
+        return reply.status(426).send({ message: 'HTTPS obrigatório' })
+      }
+    })
+    fastify.addHook('onSend', async (_req, reply) => {
+      reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains')
+    })
+  }
+
   // Erros de autorização/negócio (HttpError) viram resposta HTTP com o status correto
   fastify.setErrorHandler((err, req, reply) => {
     if (err instanceof HttpError) {
