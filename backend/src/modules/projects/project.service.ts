@@ -1,35 +1,21 @@
 import { PrismaClient } from '@prisma/client'
 import { CreateProjectInput, UpdateProjectInput } from './project.schema.js'
+import {
+  HttpError,
+  SessionUser,
+  notFound,
+  projectManageWhere,
+  projectReadWhere,
+} from '../../authorization/access.js'
 
 /**
- * Lista projetos de acordo com a role do usuário:
- * - ADMIN: todos os projetos
- * - MANAGER: projetos que criou (ownerId)
- * - MEMBER: projetos onde é membro
+ * Lista apenas os projetos que o usuário pode ver (filtro no banco):
+ * - ADMIN: todos
+ * - MANAGER / MEMBER: projetos que possui ou em que é membro
  */
-export async function getProjectsByUser(
-  prisma: PrismaClient,
-  userId: string,
-  role: string
-) {
-  if (role === 'ADMIN') {
-    return prisma.project.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: { _count: { select: { tasks: true, members: true } } },
-    })
-  }
-
-  if (role === 'MANAGER') {
-    return prisma.project.findMany({
-      where: { ownerId: userId },
-      orderBy: { createdAt: 'desc' },
-      include: { _count: { select: { tasks: true, members: true } } },
-    })
-  }
-
-  // MEMBER
+export async function getProjectsByUser(prisma: PrismaClient, user: SessionUser) {
   return prisma.project.findMany({
-    where: { members: { some: { userId } } },
+    where: projectReadWhere(user),
     orderBy: { createdAt: 'desc' },
     include: { _count: { select: { tasks: true, members: true } } },
   })
@@ -65,10 +51,19 @@ export async function createProject(
 /**
  * Fat GET — retorna projeto com dados agregados em paralelo.
  */
-export async function getProjectById(prisma: PrismaClient, id: string) {
-  const [project, taskGroups, assigneeTasks, overdueCount, members, sprints] =
+export async function getProjectById(
+  prisma: PrismaClient,
+  user: SessionUser,
+  id: string
+) {
+  // Autorização na própria query: sem acesso, o projeto "não existe"
+  const project = await prisma.project.findFirst({
+    where: { AND: [{ id }, projectReadWhere(user)] },
+  })
+  if (!project) return null
+
+  const [taskGroups, assigneeTasks, overdueCount, members, sprints] =
     await Promise.all([
-      prisma.project.findUnique({ where: { id } }),
       prisma.task.groupBy({
         by: ['status'],
         where: { projectId: id },
@@ -99,8 +94,6 @@ export async function getProjectById(prisma: PrismaClient, id: string) {
         orderBy: { createdAt: 'desc' },
       }),
     ])
-
-  if (!project) return null
 
   // Formata taskCountsByStatus como objeto { status: count }
   const taskCountsByStatus = Object.fromEntries(
@@ -134,35 +127,47 @@ export async function getProjectById(prisma: PrismaClient, id: string) {
 }
 
 /**
- * Atualiza nome/descrição e sincroniza membros (delete-all + create-all em transação).
+ * Atualiza nome/descrição e sincroniza membros, tudo em uma transação.
+ * A escrita já é filtrada por projectManageWhere: sem permissão, nada é alterado.
+ * O dono permanece sempre na lista de membros.
  */
 export async function updateProject(
   prisma: PrismaClient,
+  user: SessionUser,
   id: string,
   data: UpdateProjectInput
 ) {
   const { memberIds, ...projectData } = data
+  const where = { AND: [{ id }, projectManageWhere(user)] }
 
-  const project = await prisma.project.update({
-    where: { id },
-    data: projectData,
+  return prisma.$transaction(async (tx) => {
+    const current = await tx.project.findFirst({ where, select: { ownerId: true } })
+    if (!current) throw notFound('Projeto')
+
+    if (memberIds !== undefined) {
+      const ids = Array.from(new Set([current.ownerId, ...memberIds]))
+      const existing = await tx.user.count({ where: { id: { in: ids } } })
+      if (existing !== ids.length) {
+        throw new HttpError(400, 'Um ou mais membros informados não existem')
+      }
+      await tx.projectMember.deleteMany({ where: { projectId: id } })
+      await tx.projectMember.createMany({
+        data: ids.map((userId) => ({ projectId: id, userId })),
+      })
+    }
+
+    const { count } = await tx.project.updateMany({ where, data: projectData })
+    if (count === 0) throw notFound('Projeto')
+    return tx.project.findUniqueOrThrow({ where: { id } })
   })
-
-  if (memberIds !== undefined) {
-    await prisma.$transaction([
-      prisma.projectMember.deleteMany({ where: { projectId: id } }),
-      prisma.projectMember.createMany({
-        data: memberIds.map((userId) => ({ projectId: id, userId })),
-      }),
-    ])
-  }
-
-  return project
 }
 
 /**
- * Deleta projeto — cascade no schema cuida de membros, tasks, sprints e comentários.
+ * Deleta projeto — filtro de gestão no banco; cascade cuida do restante.
  */
-export async function deleteProject(prisma: PrismaClient, id: string) {
-  return prisma.project.delete({ where: { id } })
+export async function deleteProject(prisma: PrismaClient, user: SessionUser, id: string) {
+  const { count } = await prisma.project.deleteMany({
+    where: { AND: [{ id }, projectManageWhere(user)] },
+  })
+  if (count === 0) throw notFound('Projeto')
 }

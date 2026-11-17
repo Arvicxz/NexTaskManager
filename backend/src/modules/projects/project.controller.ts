@@ -10,8 +10,7 @@ import {
 import { requireProjectMember, requireProjectManager } from '../../authorization/access.js'
 
 export async function listProjects(req: FastifyRequest, reply: FastifyReply) {
-  const { id: userId, role } = req.session.user!
-  const projects = await getProjectsByUser(req.server.prisma, userId, role)
+  const projects = await getProjectsByUser(req.server.prisma, req.session.user!)
   return reply.send(projects)
 }
 
@@ -39,7 +38,7 @@ export async function getProjectHandler(
   reply: FastifyReply
 ) {
   await requireProjectMember(req.server.prisma, req.session.user!, req.params.id)
-  const project = await getProjectById(req.server.prisma, req.params.id)
+  const project = await getProjectById(req.server.prisma, req.session.user!, req.params.id)
   if (!project) {
     return reply.status(404).send({ message: 'Projeto não encontrado' })
   }
@@ -57,7 +56,7 @@ export async function updateProjectHandler(
     return reply.status(400).send({ message: parsed.error.issues[0].message })
   }
 
-  const project = await updateProject(req.server.prisma, req.params.id, parsed.data)
+  const project = await updateProject(req.server.prisma, req.session.user!, req.params.id, parsed.data)
   return reply.send(project)
 }
 
@@ -66,6 +65,6 @@ export async function deleteProjectHandler(
   reply: FastifyReply
 ) {
   await requireProjectManager(req.server.prisma, req.session.user!, req.params.id)
-  await deleteProject(req.server.prisma, req.params.id)
+  await deleteProject(req.server.prisma, req.session.user!, req.params.id)
   return reply.status(204).send()
 }
