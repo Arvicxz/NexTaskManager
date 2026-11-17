@@ -19,6 +19,7 @@ export type AuditAction =
   | 'PROJECT_MEMBERS_CHANGE'
   | 'PASSWORD_RESET_LINK'
   | 'PASSWORD_RESET'
+  | 'PASSWORD_CHANGE'
 
 export type AuditOutcome = 'SUCCESS' | 'FAILURE' | 'DENIED'
 

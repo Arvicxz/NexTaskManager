@@ -1,5 +1,5 @@
 import { FastifyInstance } from 'fastify'
-import { register, login, logout, logoutAll, me, forgotPassword, resetPasswordHandler } from './auth.controller.js'
+import { register, login, logout, logoutAll, changePasswordHandler, me, forgotPassword, resetPasswordHandler } from './auth.controller.js'
 
 /**
  * Módulo de rotas de autenticação.
@@ -23,6 +23,9 @@ export async function authRoutes(fastify: FastifyInstance) {
 
   // Logout de todos os dispositivos (revoga todas as sessões do usuário)
   fastify.post('/logout-all', { preHandler: limitBy(limits.logoutAllUser, 'user') }, logoutAll)
+
+  // Troca de senha do usuário logado (exige a senha atual)
+  fastify.post('/change-password', { preHandler: limitBy(limits.changePasswordUser, 'user') }, changePasswordHandler)
 
   // Verifica sessão atual — usado pelo frontend no carregamento
   fastify.get('/me', me)

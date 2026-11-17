@@ -4,6 +4,7 @@ import {
   LoginBodySchema,
   ForgotPasswordBodySchema,
   ResetPasswordBodySchema,
+  ChangePasswordBodySchema,
 } from './auth.schema.js'
 import {
   buildResetUrl,
@@ -11,7 +12,7 @@ import {
   recordResetRequest,
   resetPassword,
 } from './password-reset.service.js'
-import { registerUser, loginUser, revokeUserSessions } from './auth.service.js'
+import { registerUser, loginUser, revokeUserSessions, changeUserPassword } from './auth.service.js'
 import {
   hashIdentity,
   limits,
@@ -21,14 +22,28 @@ import {
   safeReset,
 } from '../../security/rate-limit.js'
 import { refreshSessionUser } from '../../hooks/authenticate.js'
+import { passwordProblem, type PasswordContext } from '../../security/password-policy.js'
 import { startSession } from '../../security/session-policy.js'
 import { audit } from '../../audit/audit.js'
+
+/** Regras que dependem de contexto (nome/email) e consulta de vazamentos. Retorna a mensagem de erro ou null. */
+async function newPasswordError(req: FastifyRequest, password: string, ctx: PasswordContext = {}) {
+  const problem = passwordProblem(password, ctx)
+  if (problem) return problem
+  if (await req.server.breachChecker(password)) {
+    return 'Esta senha apareceu em vazamentos de dados conhecidos. Escolha outra'
+  }
+  return null
+}
 
 export async function register(req: FastifyRequest, reply: FastifyReply) {
   const parsed = RegisterBodySchema.safeParse(req.body)
   if (!parsed.success) {
     return reply.status(400).send({ message: parsed.error.issues[0].message })
   }
+
+  const pwError = await newPasswordError(req, parsed.data.password, parsed.data)
+  if (pwError) return reply.status(400).send({ message: pwError })
 
   try {
     const user = await registerUser(req.server.prisma, parsed.data)
@@ -156,6 +171,9 @@ export async function resetPasswordHandler(req: FastifyRequest, reply: FastifyRe
     return reply.status(400).send({ message: parsed.error.issues[0].message })
   }
 
+  const pwError = await newPasswordError(req, parsed.data.password)
+  if (pwError) return reply.status(400).send({ message: pwError })
+
   const result = await resetPassword(req.server.prisma, parsed.data.token, parsed.data.password)
   if (!result) {
     await audit(req, { action: 'PASSWORD_RESET', outcome: 'FAILURE', actorUserId: null, actorRole: null })
@@ -166,4 +184,36 @@ export async function resetPasswordHandler(req: FastifyRequest, reply: FastifyRe
   // Se quem chamou tinha sessão, ela já foi invalidada pelo sessionVersion; limpa o cookie também
   if (req.session.user) await req.session.destroy()
   return reply.status(200).send({ message: 'Senha alterada. Faça login novamente.' })
+}
+
+/**
+ * Troca a senha do usuário logado. Exige a senha atual; as DEMAIS sessões são encerradas
+ * e a atual recebe um novo ID (continua logada neste dispositivo).
+ */
+export async function changePasswordHandler(req: FastifyRequest, reply: FastifyReply) {
+  if (!(await refreshSessionUser(req))) {
+    return reply.status(401).send({ message: 'Não autenticado' })
+  }
+  const parsed = ChangePasswordBodySchema.safeParse(req.body)
+  if (!parsed.success) {
+    return reply.status(400).send({ message: parsed.error.issues[0].message })
+  }
+  const { currentPassword, newPassword } = parsed.data
+  const me = req.session.user!
+
+  if (newPassword === currentPassword) {
+    return reply.status(400).send({ message: 'A nova senha deve ser diferente da atual' })
+  }
+  const pwError = await newPasswordError(req, newPassword, me)
+  if (pwError) return reply.status(400).send({ message: pwError })
+
+  const result = await changeUserPassword(req.server.prisma, me.id, currentPassword, newPassword)
+  if (!result) {
+    await audit(req, { action: 'PASSWORD_CHANGE', outcome: 'FAILURE', metadata: { reason: 'wrong_current_password' } })
+    return reply.status(400).send({ message: 'Senha atual incorreta' })
+  }
+  await audit(req, { action: 'PASSWORD_CHANGE', outcome: 'SUCCESS', targetUserId: me.id })
+  await audit(req, { action: 'SESSIONS_REVOKED', outcome: 'SUCCESS', targetUserId: me.id, metadata: { reason: 'password_change' } })
+  await startSession(req, me, result.sessionVersion)
+  return reply.send({ message: 'Senha alterada. Os outros dispositivos foram desconectados.' })
 }

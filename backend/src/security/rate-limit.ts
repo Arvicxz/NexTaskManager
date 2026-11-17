@@ -143,6 +143,7 @@ export const limits = {
   registerIp: { scope: 'register:ip', max: 5, windowSec: 3600, blockSec: 3600 },
   logoutIp: { scope: 'logout:ip', max: 30, windowSec: 60 },
   logoutAllUser: { scope: 'logout-all:user', max: 5, windowSec: 3600, blockSec: 3600 },
+  changePasswordUser: { scope: 'change-password:user', max: 10, windowSec: 3600, blockSec: 3600 },
   // Recuperação de senha: solicitação (IP + email) e confirmação do token (IP)
   passwordResetIp: { scope: 'pwreset:ip', max: 5, windowSec: 3600, blockSec: 3600 },
   passwordResetConfirmIp: { scope: 'pwreset-confirm:ip', max: 10, windowSec: 3600, blockSec: 3600 },

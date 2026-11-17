@@ -84,6 +84,26 @@ export async function revokeUserSessions(prisma: PrismaClient, userId: string) {
 }
 
 /**
+ * Troca a senha do próprio usuário. Exige a senha atual; incrementa sessionVersion
+ * (derruba as demais sessões) e devolve a nova versão. Retorna null se a senha atual não confere.
+ */
+export async function changeUserPassword(
+  prisma: PrismaClient,
+  userId: string,
+  currentPassword: string,
+  newPassword: string
+): Promise<{ sessionVersion: number } | null> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { password: true } })
+  if (!user || !(await bcrypt.compare(currentPassword, user.password))) return null
+  const hashed = await bcrypt.hash(newPassword, BCRYPT_ROUNDS)
+  return prisma.user.update({
+    where: { id: userId },
+    data: { password: hashed, sessionVersion: { increment: 1 } },
+    select: { sessionVersion: true },
+  })
+}
+
+/**
  * Busca um usuário pelo ID sem expor o hash da senha.
  */
 export async function getUserById(
