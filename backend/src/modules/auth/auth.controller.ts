@@ -1,5 +1,12 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
-import { RegisterBodySchema, LoginBodySchema } from './auth.schema.js'
+import {
+  RegisterBodySchema,
+  LoginBodySchema,
+  ForgotPasswordBodySchema,
+  ResetPasswordBodySchema,
+} from './auth.schema.js'
+import { createPasswordResetToken, resetPassword } from './password-reset.service.js'
+import { env } from '../../config/env.js'
 import { registerUser, loginUser, revokeUserSessions } from './auth.service.js'
 import {
   hashIdentity,
@@ -94,4 +101,54 @@ export async function logoutAll(req: FastifyRequest, reply: FastifyReply) {
   await revokeUserSessions(req.server.prisma, req.session.user!.id)
   await req.session.destroy()
   return reply.status(200).send({ message: 'Sessões encerradas em todos os dispositivos' })
+}
+
+/**
+ * Solicita recuperação de senha. SEMPRE responde 200 com a mesma mensagem,
+ * exista ou não o email (evita enumeração de contas).
+ */
+export async function forgotPassword(req: FastifyRequest, reply: FastifyReply) {
+  const parsed = ForgotPasswordBodySchema.safeParse(req.body)
+  if (!parsed.success) {
+    return reply.status(400).send({ message: parsed.error.issues[0].message })
+  }
+
+  const generic = { message: 'Se o email estiver cadastrado, enviaremos as instruções de recuperação.' }
+  const email = parsed.data.email.trim().toLowerCase()
+  const emailId = hashIdentity(email)
+
+  // Limite por email: ao exceder, não envia nada, mas responde igual (não revela nada)
+  const emailLimit = await safeConsume(req, limits.passwordResetEmail, emailId)
+  if (!emailLimit.allowed) {
+    req.log.warn({ scope: limits.passwordResetEmail.scope, identity: `email:${emailId}`, ip: req.ip }, 'Rate limit excedido')
+    return reply.status(200).send(generic)
+  }
+
+  try {
+    const created = await createPasswordResetToken(req.server.prisma, email)
+    if (created) {
+      const url = `${env.CORS_ORIGIN.replace(/\/$/, '')}/reset-password?token=${created.token}`
+      await req.server.mailer.sendPasswordReset(created.email, url)
+    }
+  } catch (err) {
+    // Falha interna não pode virar um sinal diferente para quem consulta
+    req.log.error({ err }, 'Falha ao processar recuperação de senha')
+  }
+  return reply.status(200).send(generic)
+}
+
+/** Define a nova senha com o token; encerra todas as sessões do usuário. */
+export async function resetPasswordHandler(req: FastifyRequest, reply: FastifyReply) {
+  const parsed = ResetPasswordBodySchema.safeParse(req.body)
+  if (!parsed.success) {
+    return reply.status(400).send({ message: parsed.error.issues[0].message })
+  }
+
+  const ok = await resetPassword(req.server.prisma, parsed.data.token, parsed.data.password)
+  if (!ok) {
+    return reply.status(400).send({ message: 'Token inválido ou expirado' })
+  }
+  // Se quem chamou tinha sessão, ela já foi invalidada pelo sessionVersion; limpa o cookie também
+  if (req.session.user) await req.session.destroy()
+  return reply.status(200).send({ message: 'Senha alterada. Faça login novamente.' })
 }

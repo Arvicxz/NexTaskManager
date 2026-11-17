@@ -1,5 +1,5 @@
 import { FastifyInstance } from 'fastify'
-import { register, login, logout, logoutAll, me } from './auth.controller.js'
+import { register, login, logout, logoutAll, me, forgotPassword, resetPasswordHandler } from './auth.controller.js'
 
 /**
  * Módulo de rotas de autenticação.
@@ -16,6 +16,10 @@ export async function authRoutes(fastify: FastifyInstance) {
 
   // Logout — destrói sessão no Redis
   fastify.post('/logout', { preHandler: limitBy(limits.logoutIp) }, logout)
+
+  // Recuperação de senha: solicitação (resposta sempre genérica) e confirmação com token
+  fastify.post('/forgot-password', { preHandler: limitBy(limits.passwordResetIp) }, forgotPassword)
+  fastify.post('/reset-password', { preHandler: limitBy(limits.passwordResetConfirmIp) }, resetPasswordHandler)
 
   // Logout de todos os dispositivos (revoga todas as sessões do usuário)
   fastify.post('/logout-all', { preHandler: limitBy(limits.logoutAllUser, 'user') }, logoutAll)
