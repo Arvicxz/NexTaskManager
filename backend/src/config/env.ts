@@ -7,6 +7,8 @@ const EnvSchema = z.object({
   PORT: z.coerce.number().default(3333),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   CORS_ORIGIN: z.string().min(1),
+  // Proxies confiáveis (ver config/trust-proxy.ts): false | true | lista de IPs/CIDRs
+  TRUST_PROXY: z.string().optional(),
 })
 
 const parsed = EnvSchema.safeParse(process.env)

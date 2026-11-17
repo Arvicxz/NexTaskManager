@@ -4,6 +4,8 @@ import prismaPlugin from './plugins/prisma.js'
 import redisPlugin from './plugins/redis.js'
 import sessionPlugin from './plugins/session.js'
 import { authenticate } from './hooks/authenticate.js'
+import { env } from './config/env.js'
+import { parseTrustProxy } from './config/trust-proxy.js'
 import { HttpError } from './authorization/access.js'
 import { authRoutes } from './modules/auth/auth.routes.js'
 import { projectRoutes } from './modules/projects/project.routes.js'
@@ -16,8 +18,12 @@ import { commentRoutes } from './modules/comments/comment.routes.js'
  * Factory do app Fastify: registra plugins e rotas, mas não chama listen().
  * Usada pelo server.ts (produção/dev) e pelos testes de integração.
  */
-export async function buildApp(opts: { logger?: boolean } = {}) {
-  const fastify = Fastify({ logger: opts.logger ?? true })
+export async function buildApp(opts: { logger?: boolean; trustProxy?: boolean | string[] } = {}) {
+  const fastify = Fastify({
+    logger: opts.logger ?? true,
+    // req.ip (usado no rate limiting) só considera X-Forwarded-For de proxies confiáveis
+    trustProxy: opts.trustProxy ?? parseTrustProxy(env.TRUST_PROXY),
+  })
 
   // Erros de autorização/negócio (HttpError) viram resposta HTTP com o status correto
   fastify.setErrorHandler((err, req, reply) => {
