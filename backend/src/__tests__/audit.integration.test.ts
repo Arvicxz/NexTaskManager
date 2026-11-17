@@ -66,7 +66,7 @@ describe.skipIf(!url)('Auditoria de segurança (integração)', () => {
   })
 
   it('x-request-id inseguro é descartado', async () => {
-    const r = await supertest(app.server).get('/health').set('x-request-id', 'a b\nc')
+    const r = await supertest(app.server).get('/health').set('x-request-id', 'a b;c<x>')
     expect(r.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/)
   })
 
