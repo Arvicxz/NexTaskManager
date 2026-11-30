@@ -1,34 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useProjectStore } from '../../store/projectStore'
 import { useProject } from '../../hooks/useProject'
 import { useReportTasks } from '../../hooks/useReportTasks'
 import { EmptyState } from '../../components/EmptyState'
-import type { Task, TaskStatus, TaskPriority } from '../../hooks/useKanban'
+import { Icon } from '../../components/ui/Icon'
+import { Avatar } from '../../components/ui/Avatar'
+import { button, table } from '../../components/ui/styles'
+import { PRIORITY_META, STATUS_META, STATUS_ORDER, isOverdue } from '../../lib/taskMeta'
+import type { Task, TaskStatus } from '../../hooks/useKanban'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-const STATUS_LABELS: Record<TaskStatus, string> = {
-  backlog:  'Backlog',
-  todo:     'A Fazer',
-  doing:    'Em Andamento',
-  testing:  'Testando',
-  review:   'Revisão',
-  done:     'Concluído',
-}
-
-const PRIORITY_LABELS: Record<TaskPriority, string> = {
-  low:    'Baixa',
-  medium: 'Média',
-  high:   'Alta',
-}
-
-const PRIORITY_COLORS: Record<TaskPriority, string> = {
-  low:    'bg-gray-100 text-gray-600',
-  medium: 'bg-yellow-100 text-yellow-700',
-  high:   'bg-red-100 text-red-700',
-}
-
-const ALL_STATUSES: TaskStatus[] = ['backlog', 'todo', 'doing', 'testing', 'review', 'done']
 
 function formatDate(dateStr: string | null) {
   if (!dateStr) return '—'
@@ -39,7 +20,7 @@ function slugify(str: string) {
   return str
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
 }
@@ -47,12 +28,12 @@ function slugify(str: string) {
 // ── CSV Export ────────────────────────────────────────────────────────────────
 
 function exportCSV(tasks: Task[], projectName: string) {
-  const BOM = '\uFEFF'
+  const BOM = '﻿'
   const headers = ['Título', 'Status', 'Prioridade', 'Responsável', 'Vencimento', 'Criado em']
   const rows = tasks.map((t) => [
     t.title,
-    STATUS_LABELS[t.status],
-    PRIORITY_LABELS[t.priority],
+    STATUS_META[t.status].label,
+    PRIORITY_META[t.priority].label,
     t.assignee?.name ?? '',
     formatDate(t.dueDate),
     formatDate(t.createdAt),
@@ -61,9 +42,7 @@ function exportCSV(tasks: Task[], projectName: string) {
   const csvContent =
     BOM +
     [headers, ...rows]
-      .map((row) =>
-        row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')
-      )
+      .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
       .join('\n')
 
   const date = new Date().toISOString().slice(0, 10)
@@ -78,23 +57,52 @@ function exportCSV(tasks: Task[], projectName: string) {
   URL.revokeObjectURL(url)
 }
 
-// ── Skeleton ──────────────────────────────────────────────────────────────────
+// ── Componentes ───────────────────────────────────────────────────────────────
 
 function ReportsSkeleton() {
   return (
-    <div className="p-6 animate-pulse space-y-4">
-      <div className="h-7 w-40 rounded bg-gray-200" />
-      <div className="h-10 w-full rounded-lg bg-gray-200" />
-      <div className="rounded-xl border border-gray-200 overflow-hidden">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="flex gap-4 px-4 py-3 border-b border-gray-100">
-            <div className="h-4 flex-1 rounded bg-gray-200" />
-            <div className="h-4 w-20 rounded bg-gray-200" />
-            <div className="h-4 w-16 rounded bg-gray-200" />
-            <div className="h-4 w-24 rounded bg-gray-200" />
-          </div>
+    <div className="space-y-4 p-4 animate-pulse sm:p-6" aria-busy="true" aria-label="Carregando relatório">
+      <div className="h-28 rounded-xl border border-slate-200 bg-white" />
+      <div className="grid grid-cols-3 gap-4">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="h-20 rounded-xl border border-slate-200 bg-white" />
         ))}
       </div>
+      <div className="h-64 rounded-xl border border-slate-200 bg-white" />
+    </div>
+  )
+}
+
+function FilterChip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+        active
+          ? 'border-brand-600 bg-brand-600 text-white'
+          : 'border-slate-200 bg-white text-slate-600 hover:border-brand-200 hover:text-slate-800'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+function SummaryStat({ label, value, tone = 'text-slate-900' }: { label: string; value: ReactNode; tone?: string }) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-card">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{label}</p>
+      <p className={`mt-0.5 text-xl font-bold tabular-nums ${tone}`}>{value}</p>
     </div>
   )
 }
@@ -115,7 +123,9 @@ export default function ReportsPage() {
     for (const t of tasks) {
       if (t.assignee) map.set(t.assignee.id, t.assignee.name)
     }
-    return Array.from(map.entries()).map(([id, name]) => ({ id, name }))
+    return Array.from(map.entries())
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
   }, [tasks])
 
   // Filtro client-side — sem re-requisição
@@ -123,174 +133,196 @@ export default function ReportsPage() {
     return tasks.filter(
       (t) =>
         (selectedStatuses.length === 0 || selectedStatuses.includes(t.status)) &&
-        (selectedAssignees.length === 0 ||
-          (t.assignee && selectedAssignees.includes(t.assignee.id)))
+        (selectedAssignees.length === 0 || (t.assignee && selectedAssignees.includes(t.assignee.id)))
     )
   }, [tasks, selectedStatuses, selectedAssignees])
 
   function toggleStatus(s: TaskStatus) {
-    setSelectedStatuses((prev) =>
-      prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]
-    )
+    setSelectedStatuses((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]))
   }
 
   function toggleAssignee(id: string) {
-    setSelectedAssignees((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    )
+    setSelectedAssignees((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
   }
 
   if (!activeProjectId) {
     return (
       <EmptyState
+        icon="reports"
         title="Selecione um projeto"
-        message="Selecione um projeto na barra lateral para ver os relatórios"
+        message="Escolha um projeto na barra lateral para ver os relatórios."
       />
     )
   }
 
   if (isLoading) return <ReportsSkeleton />
 
+  const filterActive = selectedStatuses.length > 0 || selectedAssignees.length > 0
+  const now = new Date()
+  const doneCount = filteredTasks.filter((t) => t.status === 'done').length
+  const overdueCount = filteredTasks.filter((t) => isOverdue(t, now)).length
+
   return (
-    <div className="p-6 space-y-5">
-      {/* Header + botões de exportação */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        {/* Título só na impressão — na tela ele está na Topbar */}
-        <div className="hidden print:block">
-          <h2 className="text-xl font-bold text-gray-900">Relatórios</h2>
-          {project && (
-            <p className="text-sm text-gray-500 mt-0.5">{project.name}</p>
-          )}
-        </div>
-        <div className="flex gap-2 no-print ml-auto">
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50"
-          >
-            🖨 Exportar PDF
+    <div className="space-y-5 p-4 sm:p-6">
+      {/* Título só na impressão — na tela ele está na Topbar */}
+      <div className="hidden print:block">
+        <h2 className="text-xl font-bold text-slate-900">Relatório de tarefas</h2>
+        {project && <p className="mt-0.5 text-sm text-slate-500">{project.name}</p>}
+      </div>
+
+      {/* Ações */}
+      <div className="no-print flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-500">
+          Filtre as tarefas do projeto e exporte o resultado em CSV ou PDF.
+        </p>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => window.print()} className={button.sm.secondary}>
+            <Icon name="printer" className="h-4 w-4" />
+            Imprimir / PDF
           </button>
           <button
             type="button"
             onClick={() => exportCSV(filteredTasks, project?.name ?? 'nextask')}
             disabled={filteredTasks.length === 0}
-            className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            className={button.sm.primary}
           >
-            ⬇ Exportar CSV
+            <Icon name="download" className="h-4 w-4" />
+            Exportar CSV
           </button>
         </div>
       </div>
 
       {/* Filtros */}
-      <div className="rounded-xl border border-gray-200 bg-white p-4 space-y-3 no-print">
-        {/* Status */}
+      <section aria-label="Filtros" className="no-print space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-card">
         <div>
-          <p className="text-xs font-semibold text-gray-500 mb-2 uppercase tracking-wide">Status</p>
-          <div className="flex flex-wrap gap-2">
-            {ALL_STATUSES.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => toggleStatus(s)}
-                className={`rounded-full px-3 py-1 text-xs font-medium border transition-colors ${
-                  selectedStatuses.includes(s)
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'bg-white text-gray-600 border-gray-200 hover:border-blue-300'
-                }`}
-              >
-                {STATUS_LABELS[s]}
-              </button>
-            ))}
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Status</h2>
             {selectedStatuses.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setSelectedStatuses([])}
-                className="rounded-full px-3 py-1 text-xs text-gray-400 hover:text-gray-600"
-              >
+              <button type="button" onClick={() => setSelectedStatuses([])} className={button.link}>
                 Limpar
               </button>
             )}
           </div>
+          <div className="flex flex-wrap gap-2">
+            {STATUS_ORDER.map((s) => {
+              const active = selectedStatuses.includes(s)
+              return (
+                <FilterChip key={s} active={active} onClick={() => toggleStatus(s)}>
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-white' : STATUS_META[s].dot}`}
+                    aria-hidden="true"
+                  />
+                  {STATUS_META[s].label}
+                </FilterChip>
+              )
+            })}
+          </div>
         </div>
 
-        {/* Responsáveis */}
         {assigneeOptions.length > 0 && (
           <div>
-            <p className="text-xs font-semibold text-gray-500 mb-2 uppercase tracking-wide">Responsável</p>
-            <div className="flex flex-wrap gap-2">
-              {assigneeOptions.map((a) => (
-                <button
-                  key={a.id}
-                  type="button"
-                  onClick={() => toggleAssignee(a.id)}
-                  className={`rounded-full px-3 py-1 text-xs font-medium border transition-colors ${
-                    selectedAssignees.includes(a.id)
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white text-gray-600 border-gray-200 hover:border-blue-300'
-                  }`}
-                >
-                  {a.name}
-                </button>
-              ))}
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Responsável</h2>
               {selectedAssignees.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedAssignees([])}
-                  className="rounded-full px-3 py-1 text-xs text-gray-400 hover:text-gray-600"
-                >
+                <button type="button" onClick={() => setSelectedAssignees([])} className={button.link}>
                   Limpar
                 </button>
               )}
             </div>
+            <div className="flex flex-wrap gap-2">
+              {assigneeOptions.map((a) => (
+                <FilterChip key={a.id} active={selectedAssignees.includes(a.id)} onClick={() => toggleAssignee(a.id)}>
+                  {a.name}
+                </FilterChip>
+              ))}
+            </div>
           </div>
         )}
+      </section>
+
+      {/* Resumo do recorte */}
+      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+        <SummaryStat label={filterActive ? 'Tarefas (filtro)' : 'Tarefas'} value={filteredTasks.length} />
+        <SummaryStat label="Concluídas" value={doneCount} tone="text-emerald-600" />
+        <SummaryStat
+          label="Atrasadas"
+          value={overdueCount}
+          tone={overdueCount > 0 ? 'text-rose-600' : 'text-slate-900'}
+        />
       </div>
 
-      {/* Contagem de resultados */}
-      <p className="text-xs text-gray-400 no-print">
-        {filteredTasks.length} {filteredTasks.length === 1 ? 'tarefa' : 'tarefas'} encontradas
-        {(selectedStatuses.length > 0 || selectedAssignees.length > 0) && ' (filtro ativo)'}
-      </p>
-
       {/* Tabela — visível no print também */}
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-        <table className="w-full text-sm">
+      <div className={table.wrapper}>
+        <table className={table.table}>
+          <caption className="sr-only">
+            {filteredTasks.length} tarefas{filterActive ? ' (filtro ativo)' : ''}
+          </caption>
           <thead>
-            <tr className="border-b border-gray-100 bg-gray-50">
-              <th className="px-4 py-3 text-left font-medium text-gray-500">Título</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-500">Status</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-500">Prioridade</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-500">Responsável</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-500">Vencimento</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-500">Criado em</th>
+            <tr className={table.headRow}>
+              <th scope="col" className={table.th}>Título</th>
+              <th scope="col" className={table.th}>Status</th>
+              <th scope="col" className={table.th}>Prioridade</th>
+              <th scope="col" className={table.th}>Responsável</th>
+              <th scope="col" className={table.th}>Vencimento</th>
+              <th scope="col" className={table.th}>Criado em</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-slate-100">
             {filteredTasks.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-10 text-center text-gray-400">
-                  Nenhuma tarefa encontrada com os filtros aplicados.
+                <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-400">
+                  {tasks.length === 0
+                    ? 'Este projeto ainda não tem tarefas.'
+                    : 'Nenhuma tarefa corresponde aos filtros aplicados.'}
                 </td>
               </tr>
             ) : (
-              filteredTasks.map((task) => (
-                <tr key={task.id} className="border-b border-gray-50 hover:bg-gray-50/50">
-                  <td className="px-4 py-3 font-medium text-gray-800 max-w-xs truncate">
-                    {task.title}
-                  </td>
-                  <td className="px-4 py-3 text-gray-600">{STATUS_LABELS[task.status]}</td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${PRIORITY_COLORS[task.priority]}`}
+              filteredTasks.map((task) => {
+                const overdue = isOverdue(task, now)
+                return (
+                  <tr key={task.id} className={table.row}>
+                    <td className={`${table.td} max-w-xs truncate font-medium text-slate-800`} title={task.title}>
+                      {task.title}
+                    </td>
+                    <td className={`${table.td} whitespace-nowrap text-slate-600`}>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className={`h-2 w-2 rounded-full ${STATUS_META[task.status].dot}`} aria-hidden="true" />
+                        {STATUS_META[task.status].label}
+                      </span>
+                    </td>
+                    <td className={`${table.td} whitespace-nowrap`}>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${PRIORITY_META[task.priority].badge}`}
+                      >
+                        {PRIORITY_META[task.priority].label}
+                      </span>
+                    </td>
+                    <td className={`${table.td} whitespace-nowrap text-slate-600`}>
+                      {task.assignee ? (
+                        <span className="inline-flex items-center gap-2">
+                          <span aria-hidden="true" className="print:hidden">
+                            <Avatar name={task.assignee.name} size="xs" />
+                          </span>
+                          {task.assignee.name}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
+                    <td
+                      className={`${table.td} whitespace-nowrap tabular-nums ${
+                        overdue ? 'font-semibold text-rose-600' : 'text-slate-500'
+                      }`}
                     >
-                      {PRIORITY_LABELS[task.priority]}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-gray-600">{task.assignee?.name ?? '—'}</td>
-                  <td className="px-4 py-3 text-gray-500">{formatDate(task.dueDate)}</td>
-                  <td className="px-4 py-3 text-gray-500">{formatDate(task.createdAt)}</td>
-                </tr>
-              ))
+                      {formatDate(task.dueDate)}
+                      {overdue && <span className="sr-only"> (atrasada)</span>}
+                    </td>
+                    <td className={`${table.td} whitespace-nowrap tabular-nums text-slate-500`}>
+                      {formatDate(task.createdAt)}
+                    </td>
+                  </tr>
+                )
+              })
             )}
           </tbody>
         </table>
