@@ -2,8 +2,19 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { z } from 'zod'
 import api from '../../lib/api'
+import { Icon } from '../../components/ui/Icon'
+import { button } from '../../components/ui/styles'
+import { AuthLayout, AuthAlert, authLink } from './AuthLayout'
+import { AuthField } from './AuthField'
 
 const EmailSchema = z.string().email('Email inválido')
+
+const backToLogin = (
+  <Link to="/login" className={`${authLink} inline-flex items-center gap-1.5`}>
+    <Icon name="arrowLeft" className="h-3.5 w-3.5" />
+    Voltar para o login
+  </Link>
+)
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
@@ -36,69 +47,39 @@ export default function ForgotPasswordPage() {
     }
   }
 
+  if (sent) {
+    return (
+      <AuthLayout title="Pedido registrado" footer={backToLogin}>
+        <AuthAlert tone="success">
+          Se o email estiver cadastrado, um administrador vai gerar um link de redefinição e entregar a
+          você. Fale com ele para receber o link.
+        </AuthAlert>
+      </AuthLayout>
+    )
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-md">
-        <h1 className="mb-2 text-2xl font-bold text-gray-900">Recuperar senha</h1>
+    <AuthLayout
+      title="Recuperar senha"
+      description="Informe seu email. Um administrador recebe o pedido e entrega a você um link para definir uma nova senha."
+      footer={backToLogin}
+    >
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <AuthField
+          id="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          autoFocus
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          error={error}
+        />
 
-        {sent ? (
-          <div className="space-y-4">
-            <p className="rounded-lg bg-green-50 px-3 py-3 text-sm text-green-700" role="status">
-              Pedido registrado. Se o email estiver cadastrado, um administrador vai gerar um link
-              de redefinição e entregar a você. Fale com ele para receber o link.
-            </p>
-            <Link
-              to="/login"
-              className="block text-center text-sm font-medium text-blue-600 hover:underline"
-            >
-              Voltar para o login
-            </Link>
-          </div>
-        ) : (
-          <>
-            <p className="mb-6 text-sm text-gray-500">
-              Informe seu email. Um administrador receberá o pedido e vai te entregar um link para
-              definir uma nova senha.
-            </p>
-            <form onSubmit={handleSubmit} noValidate className="space-y-4">
-              <div>
-                <label htmlFor="email" className="mb-1 block text-sm font-medium text-gray-700">
-                  Email
-                </label>
-                <input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-                  aria-describedby={error ? 'email-error' : undefined}
-                  aria-invalid={!!error}
-                />
-                {error && (
-                  <p id="email-error" className="mt-1 text-xs text-red-600" role="alert">
-                    {error}
-                  </p>
-                )}
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full rounded-lg bg-blue-600 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-60"
-              >
-                {loading ? 'Enviando...' : 'Solicitar recuperação'}
-              </button>
-            </form>
-
-            <p className="mt-4 text-center text-sm text-gray-600">
-              <Link to="/login" className="font-medium text-blue-600 hover:underline">
-                Voltar para o login
-              </Link>
-            </p>
-          </>
-        )}
-      </div>
-    </div>
+        <button type="submit" disabled={loading} className={`${button.primary} w-full py-2.5`}>
+          {loading ? 'Enviando…' : 'Solicitar recuperação'}
+        </button>
+      </form>
+    </AuthLayout>
   )
 }

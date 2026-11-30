@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
 import api from '../../lib/api'
+import { button } from '../../components/ui/styles'
+import { AuthLayout, AuthAlert, authLink } from './AuthLayout'
+import { AuthField } from './AuthField'
 
 const RegisterSchema = z.object({
   name: z.string().min(1, 'Nome é obrigatório'),
@@ -50,100 +53,56 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-md">
-        <h1 className="mb-6 text-2xl font-bold text-gray-900">Criar conta</h1>
-
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          {/* Nome */}
-          <div>
-            <label htmlFor="name" className="mb-1 block text-sm font-medium text-gray-700">
-              Nome
-            </label>
-            <input
-              id="name"
-              type="text"
-              autoComplete="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-              aria-describedby={errors.name ? 'name-error' : undefined}
-              aria-invalid={!!errors.name}
-            />
-            {errors.name && (
-              <p id="name-error" className="mt-1 text-xs text-red-600" role="alert">
-                {errors.name}
-              </p>
-            )}
-          </div>
-
-          {/* Email */}
-          <div>
-            <label htmlFor="email" className="mb-1 block text-sm font-medium text-gray-700">
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-              aria-describedby={errors.email ? 'email-error' : undefined}
-              aria-invalid={!!errors.email}
-            />
-            {errors.email && (
-              <p id="email-error" className="mt-1 text-xs text-red-600" role="alert">
-                {errors.email}
-              </p>
-            )}
-          </div>
-
-          {/* Senha */}
-          <div>
-            <label htmlFor="password" className="mb-1 block text-sm font-medium text-gray-700">
-              Senha
-            </label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-              aria-describedby={errors.password ? 'password-error' : undefined}
-              aria-invalid={!!errors.password}
-            />
-            {errors.password && (
-              <p id="password-error" className="mt-1 text-xs text-red-600" role="alert">
-                {errors.password}
-              </p>
-            )}
-          </div>
-
-          {/* Erro do servidor */}
-          {serverError && (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600" role="alert">
-              {serverError}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-lg bg-blue-600 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-60"
-          >
-            {loading ? 'Criando conta...' : 'Criar conta'}
-          </button>
-        </form>
-
-        <p className="mt-4 text-center text-sm text-gray-600">
+    <AuthLayout
+      title="Criar conta"
+      description="Crie sua conta para acompanhar os projetos e as sprints da sua equipe."
+      footer={
+        <p>
           Já tem conta?{' '}
-          <Link to="/login" className="font-medium text-blue-600 hover:underline">
-            Fazer login
+          <Link to="/login" className={authLink}>
+            Entrar
           </Link>
         </p>
-      </div>
-    </div>
+      }
+    >
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <AuthField
+          id="name"
+          label="Nome"
+          autoComplete="name"
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          error={errors.name}
+        />
+
+        <AuthField
+          id="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          error={errors.email}
+        />
+
+        <AuthField
+          id="password"
+          label="Senha"
+          type="password"
+          autoComplete="new-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          error={errors.password}
+          hint="Mínimo de 8 caracteres."
+        />
+
+        {serverError && <AuthAlert tone="error">{serverError}</AuthAlert>}
+
+        <button type="submit" disabled={loading} className={`${button.primary} w-full py-2.5`}>
+          {loading ? 'Criando conta…' : 'Criar conta'}
+        </button>
+      </form>
+    </AuthLayout>
   )
 }
