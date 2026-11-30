@@ -1,12 +1,20 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useId } from 'react'
 import { z } from 'zod'
 import { useCreateSprint, useUpdateSprint, type Sprint } from '../../hooks/useSprints'
+import { Modal } from '../../components/ui/Modal'
+import { button, field } from '../../components/ui/styles'
+import { toast } from '../../store/toastStore'
 
-const SprintFormSchema = z.object({
-  name: z.string().min(1, 'Nome é obrigatório'),
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
-})
+const SprintFormSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Nome é obrigatório'),
+    startDate: z.string().optional(),
+    endDate: z.string().optional(),
+  })
+  .refine((d) => !d.startDate || !d.endDate || d.endDate >= d.startDate, {
+    message: 'O término não pode ser antes do início',
+    path: ['endDate'],
+  })
 
 interface SprintFormModalProps {
   open: boolean
@@ -17,13 +25,14 @@ interface SprintFormModalProps {
 
 export function SprintFormModal({ open, onClose, projectId, sprint }: SprintFormModalProps) {
   const isEdit = !!sprint
+  const formId = useId()
   const { mutate: createSprint, isPending: creating } = useCreateSprint()
   const { mutate: updateSprint, isPending: updating } = useUpdateSprint()
 
   const [name, setName] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
-  const [nameError, setNameError] = useState('')
+  const [errors, setErrors] = useState<{ name?: string; endDate?: string }>({})
   const [serverError, setServerError] = useState('')
 
   // Pré-popula no modo edição
@@ -37,11 +46,9 @@ export function SprintFormModal({ open, onClose, projectId, sprint }: SprintForm
       setStartDate('')
       setEndDate('')
     }
-    setNameError('')
+    setErrors({})
     setServerError('')
   }, [sprint, open])
-
-  if (!open) return null
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -49,37 +56,42 @@ export function SprintFormModal({ open, onClose, projectId, sprint }: SprintForm
 
     const parsed = SprintFormSchema.safeParse({ name, startDate, endDate })
     if (!parsed.success) {
-      setNameError(parsed.error.issues[0].message)
+      const next: typeof errors = {}
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0] as keyof typeof errors
+        next[key] ??= issue.message
+      }
+      setErrors(next)
       return
     }
-    setNameError('')
+    setErrors({})
 
     const payload = {
       name: parsed.data.name,
-      startDate: parsed.data.startDate
-        ? new Date(parsed.data.startDate).toISOString()
-        : undefined,
-      endDate: parsed.data.endDate
-        ? new Date(parsed.data.endDate).toISOString()
-        : undefined,
+      startDate: parsed.data.startDate ? new Date(parsed.data.startDate).toISOString() : undefined,
+      endDate: parsed.data.endDate ? new Date(parsed.data.endDate).toISOString() : undefined,
     }
 
     if (isEdit) {
       updateSprint(
         { id: sprint.id, projectId, ...payload },
         {
-          onSuccess: () => onClose(),
-          onError: (err: any) =>
-            setServerError(err.response?.data?.message ?? 'Erro ao salvar sprint'),
+          onSuccess: () => {
+            toast.success('Sprint atualizada')
+            onClose()
+          },
+          onError: (err: any) => setServerError(err.response?.data?.message ?? 'Erro ao salvar sprint'),
         }
       )
     } else {
       createSprint(
         { projectId, ...payload },
         {
-          onSuccess: () => onClose(),
-          onError: (err: any) =>
-            setServerError(err.response?.data?.message ?? 'Erro ao criar sprint'),
+          onSuccess: () => {
+            toast.success(`${payload.name} criada`)
+            onClose()
+          },
+          onError: (err: any) => setServerError(err.response?.data?.message ?? 'Erro ao criar sprint'),
         }
       )
     }
@@ -88,93 +100,86 @@ export function SprintFormModal({ open, onClose, projectId, sprint }: SprintForm
   const isPending = creating || updating
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-      role="dialog"
-      aria-modal="true"
-      aria-label={isEdit ? 'Editar sprint' : 'Nova sprint'}
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={isEdit ? 'Editar sprint' : 'Nova sprint'}
+      description={isEdit ? undefined : 'A sprint começa como planejada; inicie-a quando a equipe estiver pronta.'}
+      busy={isPending}
+      footer={
+        <>
+          <button type="button" onClick={onClose} disabled={isPending} className={button.ghost}>
+            Cancelar
+          </button>
+          <button type="submit" form={formId} disabled={isPending} className={button.primary}>
+            {isPending ? 'Salvando…' : isEdit ? 'Salvar alterações' : 'Criar sprint'}
+          </button>
+        </>
+      }
     >
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-        <h2 className="mb-4 text-lg font-bold text-gray-900">
-          {isEdit ? 'Editar sprint' : 'Nova sprint'}
-        </h2>
+      <form id={formId} onSubmit={handleSubmit} noValidate className="space-y-4">
+        <div>
+          <label htmlFor="sprint-name" className={field.label}>
+            Nome *
+          </label>
+          <input
+            id="sprint-name"
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Ex.: Sprint 15"
+            className={field.input}
+            aria-invalid={!!errors.name}
+            aria-describedby={errors.name ? 'sprint-name-error' : undefined}
+          />
+          {errors.name && (
+            <p id="sprint-name-error" className={field.error} role="alert">
+              {errors.name}
+            </p>
+          )}
+        </div>
 
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          {/* Nome */}
+        <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor="sprint-name" className="mb-1 block text-sm font-medium text-gray-700">
-              Nome
+            <label htmlFor="sprint-start" className={field.label}>
+              Início <span className={field.optional}>(opcional)</span>
             </label>
             <input
-              id="sprint-name"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-              aria-invalid={!!nameError}
-              aria-describedby={nameError ? 'sprint-name-error' : undefined}
+              id="sprint-start"
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className={field.input}
             />
-            {nameError && (
-              <p id="sprint-name-error" className="mt-1 text-xs text-red-600" role="alert">
-                {nameError}
+          </div>
+          <div>
+            <label htmlFor="sprint-end" className={field.label}>
+              Término <span className={field.optional}>(opcional)</span>
+            </label>
+            <input
+              id="sprint-end"
+              type="date"
+              value={endDate}
+              min={startDate || undefined}
+              onChange={(e) => setEndDate(e.target.value)}
+              className={field.input}
+              aria-invalid={!!errors.endDate}
+              aria-describedby={errors.endDate ? 'sprint-end-error' : undefined}
+            />
+            {errors.endDate && (
+              <p id="sprint-end-error" className={field.error} role="alert">
+                {errors.endDate}
               </p>
             )}
           </div>
+        </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            {/* Data de início */}
-            <div>
-              <label htmlFor="sprint-start" className="mb-1 block text-sm font-medium text-gray-700">
-                Início <span className="text-gray-400">(opcional)</span>
-              </label>
-              <input
-                id="sprint-start"
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
-              />
-            </div>
-
-            {/* Data de término */}
-            <div>
-              <label htmlFor="sprint-end" className="mb-1 block text-sm font-medium text-gray-700">
-                Término <span className="text-gray-400">(opcional)</span>
-              </label>
-              <input
-                id="sprint-end"
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
-              />
-            </div>
-          </div>
-
-          {serverError && (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600" role="alert">
-              {serverError}
-            </p>
-          )}
-
-          <div className="flex gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 rounded-lg border border-gray-200 py-2 text-sm text-gray-600 hover:bg-gray-50"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={isPending}
-              className="flex-1 rounded-lg bg-blue-600 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
-            >
-              {isPending ? 'Salvando...' : isEdit ? 'Salvar' : 'Criar'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        {serverError && (
+          <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">
+            {serverError}
+          </p>
+        )}
+      </form>
+    </Modal>
   )
 }

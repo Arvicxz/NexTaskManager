@@ -7,6 +7,8 @@ import { TaskRow } from './TaskRow'
 import { SprintFormModal } from './SprintFormModal'
 import { TaskModal } from '../kanban/TaskModal'
 import { EmptyState } from '../../components/EmptyState'
+import { Icon } from '../../components/ui/Icon'
+import { button } from '../../components/ui/styles'
 import type { Task } from '../../hooks/useKanban'
 
 export default function BacklogPage() {
@@ -19,20 +21,13 @@ export default function BacklogPage() {
 
   const { sprints, tasksBySprintId, isLoading } = useBacklog(activeProjectId)
 
-  const isAdmin = user?.role === 'ADMIN'
-  const isManager = user?.role === 'MANAGER'
-  const canManage = isAdmin || isManager
+  const canManage = user?.role === 'ADMIN' || user?.role === 'MANAGER'
 
   // Tarefas sem sprint — seção "Backlog"
   const unassignedTasks = tasksBySprintId['__backlog__'] ?? []
 
-  function handleEditTask(task: Task) {
+  function openTask(task?: Task) {
     setEditingTask(task)
-    setShowTaskModal(true)
-  }
-
-  function handleNewBacklogTask() {
-    setEditingTask(undefined)
     setShowTaskModal(true)
   }
 
@@ -41,125 +36,120 @@ export default function BacklogPage() {
     setEditingTask(undefined)
   }
 
-  // Sem projeto selecionado
   if (!activeProjectId) {
     return (
       <EmptyState
+        icon="backlog"
         title="Nenhum projeto selecionado"
-        message="Selecione um projeto na barra lateral para ver o backlog."
+        message="Escolha um projeto na barra lateral para ver o backlog."
       />
     )
   }
 
-  // Loading skeleton
   if (isLoading) {
     return (
-      <div className="p-6 space-y-4">
+      <div className="mx-auto w-full max-w-5xl space-y-4 p-4 sm:p-6" aria-busy="true">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="h-24 rounded-xl bg-gray-100 animate-pulse" />
+          <div key={i} className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white" />
         ))}
       </div>
     )
   }
 
+  const activeCount = sprints.filter((s) => s.status === 'IN_PROGRESS').length
+  const plannedCount = sprints.filter((s) => s.status === 'PLANNED').length
+
   return (
     <>
-      <div className="flex flex-col gap-6 p-6 max-w-4xl mx-auto w-full">
-        {/* Cabeçalho */}
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
+        {/* Resumo + ações */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-slate-500">
-            Planeje as sprints e distribua as tarefas que ainda não têm sprint.
-          </p>
+          <div>
+            <p className="text-sm text-slate-500">
+              Planeje as sprints e distribua as tarefas que ainda não têm sprint.
+            </p>
+            <p className="mt-1 text-xs text-slate-400">
+              {sprints.length} {sprints.length === 1 ? 'sprint' : 'sprints'} • {activeCount} em andamento •{' '}
+              {plannedCount} {plannedCount === 1 ? 'planejada' : 'planejadas'} • {unassignedTasks.length} sem sprint
+            </p>
+          </div>
           {canManage && (
-            <button
-              onClick={() => setShowSprintModal(true)}
-              className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors"
-            >
-              + Nova Sprint
+            <button type="button" onClick={() => setShowSprintModal(true)} className={button.primary}>
+              <Icon name="plus" className="h-4 w-4" strokeWidth={2.5} />
+              Nova sprint
             </button>
           )}
         </div>
 
         {/* Sprints */}
-        {sprints.length === 0 && unassignedTasks.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-gray-300 py-12 text-center">
-            <p className="text-gray-400 text-sm">Nenhuma sprint criada ainda.</p>
-            {canManage && (
-              <button
-                onClick={() => setShowSprintModal(true)}
-                className="mt-3 text-sm text-blue-600 hover:underline font-medium"
-              >
-                Criar primeira sprint
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {sprints.map((sprint) => (
+        <div className="space-y-4">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Sprints</h2>
+          {sprints.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
+              <p className="text-sm font-medium text-slate-700">Nenhuma sprint criada ainda</p>
+              <p className="mt-1 text-xs text-slate-500">
+                {canManage
+                  ? 'Crie a primeira sprint para começar a planejar as entregas.'
+                  : 'Um gerente do projeto pode criar a primeira sprint.'}
+              </p>
+              {canManage && (
+                <button type="button" onClick={() => setShowSprintModal(true)} className={`${button.link} mt-4`}>
+                  Criar primeira sprint
+                </button>
+              )}
+            </div>
+          ) : (
+            sprints.map((sprint) => (
               <SprintCard
                 key={sprint.id}
                 sprint={sprint}
                 tasks={tasksBySprintId[sprint.id] ?? []}
                 projectId={activeProjectId}
               />
-            ))}
-          </div>
-        )}
-
-        {/* Seção Backlog — tarefas sem sprint */}
-        <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 bg-gray-50 border-b border-gray-200">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-sm text-gray-800">Backlog</span>
-              <span className="text-xs text-gray-400 font-medium">
-                {unassignedTasks.length}{' '}
-                {unassignedTasks.length === 1 ? 'tarefa' : 'tarefas'}
-              </span>
-            </div>
-          </div>
-
-          <div className="divide-y divide-gray-100">
-            {unassignedTasks.length === 0 ? (
-              <p className="px-4 py-3 text-sm text-gray-400">
-                Nenhuma tarefa sem sprint.
-              </p>
-            ) : (
-              unassignedTasks.map((task) => (
-                <TaskRow
-                  key={task.id}
-                  task={task}
-                  projectId={activeProjectId}
-                  onEdit={handleEditTask}
-                />
-              ))
-            )}
-
-            <div className="px-4 py-2">
-              <button
-                onClick={handleNewBacklogTask}
-                className="text-xs text-blue-600 hover:underline font-medium"
-              >
-                + Nova tarefa
-              </button>
-            </div>
-          </div>
+            ))
+          )}
         </div>
+
+        {/* Backlog — tarefas sem sprint */}
+        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
+          <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-4 py-3">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Product backlog</h2>
+              <p className="text-xs text-slate-500">Tarefas sem sprint, prontas para serem planejadas</p>
+            </div>
+            <span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-brand-700">
+              {unassignedTasks.length} {unassignedTasks.length === 1 ? 'tarefa' : 'tarefas'}
+            </span>
+          </div>
+
+          {unassignedTasks.length === 0 ? (
+            <p className="px-4 py-4 text-sm text-slate-400">
+              Nenhuma tarefa sem sprint. Tudo o que foi criado já está planejado.
+            </p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {unassignedTasks.map((task) => (
+                <TaskRow key={task.id} task={task} projectId={activeProjectId} onEdit={openTask} />
+              ))}
+            </ul>
+          )}
+
+          <div className="border-t border-slate-100 px-4 py-2">
+            <button type="button" onClick={() => openTask()} className={button.link}>
+              <Icon name="plus" className="h-3.5 w-3.5" strokeWidth={2.5} />
+              Nova tarefa no backlog
+            </button>
+          </div>
+        </section>
       </div>
 
-      {/* Modais */}
-      {activeProjectId && (
-        <SprintFormModal
-          open={showSprintModal}
-          onClose={() => setShowSprintModal(false)}
-          projectId={activeProjectId}
-        />
-      )}
-
-      <TaskModal
-        open={showTaskModal}
-        onClose={handleCloseTaskModal}
-        task={editingTask}
+      <SprintFormModal
+        open={showSprintModal}
+        onClose={() => setShowSprintModal(false)}
+        projectId={activeProjectId}
       />
+
+      <TaskModal open={showTaskModal} onClose={handleCloseTaskModal} task={editingTask} />
     </>
   )
 }

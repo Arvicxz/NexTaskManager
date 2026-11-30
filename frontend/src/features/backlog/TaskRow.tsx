@@ -1,18 +1,11 @@
 import { useState } from 'react'
 import type { Task } from '../../hooks/useKanban'
 import { useDeleteBacklogTask } from '../../hooks/useBacklog'
-
-const PRIORITY_STYLES: Record<string, string> = {
-  low: 'bg-gray-100 text-gray-600',
-  medium: 'bg-yellow-100 text-yellow-700',
-  high: 'bg-red-100 text-red-700',
-}
-
-const PRIORITY_LABELS: Record<string, string> = {
-  low: 'Baixa',
-  medium: 'Média',
-  high: 'Alta',
-}
+import { Icon } from '../../components/ui/Icon'
+import { Avatar } from '../../components/ui/Avatar'
+import { button } from '../../components/ui/styles'
+import { PRIORITY_META, STATUS_META, formatShortDate, isOverdue } from '../../lib/taskMeta'
+import { toast } from '../../store/toastStore'
 
 interface TaskRowProps {
   task: Task
@@ -20,92 +13,115 @@ interface TaskRowProps {
   onEdit: (task: Task) => void
 }
 
+/** Linha de tarefa dentro de uma sprint ou do backlog. */
 export function TaskRow({ task, projectId, onEdit }: TaskRowProps) {
   const [confirming, setConfirming] = useState(false)
   const { mutate: deleteTask, isPending: deleting } = useDeleteBacklogTask(projectId)
 
-  const isOverdue =
-    task.dueDate != null &&
-    task.status !== 'done' &&
-    new Date(task.dueDate) < new Date()
+  const overdue = isOverdue(task)
+  const status = STATUS_META[task.status]
+  const priority = PRIORITY_META[task.priority]
 
   function handleDelete() {
-    deleteTask(task.id, { onSuccess: () => setConfirming(false) })
+    deleteTask(task.id, {
+      onSuccess: () => {
+        setConfirming(false)
+        toast.success('Tarefa excluída')
+      },
+      onError: (err: any) =>
+        toast.error(err.response?.data?.message ?? 'Não foi possível excluir a tarefa'),
+    })
   }
 
   return (
-    <div
-      className={`group flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-gray-50 transition-colors ${
-        isOverdue ? 'border-l-2 border-red-400' : ''
+    <li
+      className={`group flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-slate-50/70 ${
+        overdue ? 'shadow-[inset_2px_0_0_theme(colors.rose.400)]' : ''
       }`}
     >
-      {/* Título */}
-      <span className="flex-1 text-sm text-gray-800 truncate">
-        {task.title}
-        {isOverdue && (
-          <span className="ml-2 text-xs text-red-500 font-medium">Atrasada</span>
-        )}
-      </span>
-
-      {/* Badge de prioridade */}
       <span
-        className={`shrink-0 text-xs px-2 py-0.5 rounded-full font-medium ${
-          PRIORITY_STYLES[task.priority] ?? PRIORITY_STYLES.medium
-        }`}
-      >
-        {PRIORITY_LABELS[task.priority] ?? task.priority}
-      </span>
+        className={`h-2 w-2 shrink-0 rounded-full ${status.dot}`}
+        title={status.label}
+        aria-hidden="true"
+      />
 
-      {/* Responsável */}
-      <span className="shrink-0 text-xs text-gray-500 w-24 truncate text-right">
-        {task.assignee?.name ?? '—'}
-      </span>
-
-      {/* Data de vencimento */}
-      <span
-        className={`shrink-0 text-xs w-20 text-right ${
-          isOverdue ? 'text-red-500 font-medium' : 'text-gray-400'
-        }`}
-      >
-        {task.dueDate
-          ? new Date(task.dueDate).toLocaleDateString('pt-BR')
-          : '—'}
-      </span>
-
-      {/* Ações — visíveis no hover */}
-      <div className="shrink-0 flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+      {/* Título — clicar abre a edição */}
+      <div className="min-w-0 flex-1">
         <button
+          type="button"
           onClick={() => onEdit(task)}
-          className="text-xs text-blue-600 hover:underline"
+          className="block max-w-full truncate text-left text-sm font-medium text-slate-800 hover:text-brand-700"
         >
-          Editar
+          {task.title}
         </button>
-
-        {confirming ? (
-          <>
-            <button
-              onClick={handleDelete}
-              disabled={deleting}
-              className="text-xs text-red-600 font-medium hover:underline disabled:opacity-60"
-            >
-              {deleting ? '...' : 'Confirmar'}
-            </button>
-            <button
-              onClick={() => setConfirming(false)}
-              className="text-xs text-gray-400 hover:underline"
-            >
-              Cancelar
-            </button>
-          </>
-        ) : (
-          <button
-            onClick={() => setConfirming(true)}
-            className="text-xs text-red-500 hover:underline"
-          >
-            Deletar
-          </button>
-        )}
+        <p className="text-[11px] text-slate-400">
+          <span className="sr-only">Status: </span>
+          {status.label}
+          {overdue && <span className="ml-1.5 font-semibold text-rose-600">• Atrasada</span>}
+        </p>
       </div>
-    </div>
+
+      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${priority.badge}`}>
+        {priority.label}
+      </span>
+
+      <span
+        className={`hidden w-16 shrink-0 text-right text-xs tabular-nums sm:block ${
+          overdue ? 'font-semibold text-rose-600' : 'text-slate-500'
+        }`}
+      >
+        {task.dueDate ? formatShortDate(task.dueDate) : '—'}
+      </span>
+
+      <span className="hidden w-6 shrink-0 sm:block">
+        {task.assignee ? (
+          <Avatar name={task.assignee.name} size="xs" />
+        ) : (
+          <span className="block h-6 w-6 rounded-full border border-dashed border-slate-300" title="Sem responsável">
+            <span className="sr-only">Sem responsável</span>
+          </span>
+        )}
+      </span>
+
+      {/* Ações */}
+      {confirming ? (
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setConfirming(false)}
+            className="rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={deleting}
+            className="rounded-md bg-rose-600 px-2 py-1 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+          >
+            {deleting ? 'Excluindo…' : 'Excluir'}
+          </button>
+        </div>
+      ) : (
+        <div className="flex shrink-0 items-center transition-opacity lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
+          <button
+            type="button"
+            onClick={() => onEdit(task)}
+            className={button.icon}
+            aria-label={`Editar "${task.title}"`}
+          >
+            <Icon name="pencil" className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirming(true)}
+            className={button.iconDanger}
+            aria-label={`Excluir "${task.title}"`}
+          >
+            <Icon name="trash" className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+    </li>
   )
 }
