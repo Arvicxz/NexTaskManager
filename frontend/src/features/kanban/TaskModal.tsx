@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useId } from 'react'
 import { z } from 'zod'
 import { useProjectStore } from '../../store/projectStore'
 import { useProject } from '../../hooks/useProject'
 import { useSprints } from '../../hooks/useSprints'
 import { useCreateTask, useUpdateTask, type Task, type TaskStatus, type TaskPriority } from '../../hooks/useKanban'
 import { CommentSection } from '../comments/CommentSection'
-import { Icon } from '../../components/ui/Icon'
+import { Modal } from '../../components/ui/Modal'
+import { button, field } from '../../components/ui/styles'
 import { PRIORITY_META, STATUS_META, STATUS_ORDER } from '../../lib/taskMeta'
 import { toast } from '../../store/toastStore'
 
@@ -19,9 +20,8 @@ const TaskSchema = z.object({
   dueDate: z.string().optional(),
 })
 
-const labelClass = 'mb-1 block text-xs font-semibold text-slate-700'
-const fieldClass =
-  'w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20'
+const labelClass = field.label
+const fieldClass = field.input
 
 interface TaskModalProps {
   open: boolean
@@ -32,6 +32,7 @@ interface TaskModalProps {
 
 export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalProps) {
   const isEdit = !!task
+  const formId = useId()
   const { activeProjectId } = useProjectStore()
   const { data: project } = useProject(activeProjectId)
   const { data: sprints } = useSprints(activeProjectId)
@@ -70,14 +71,6 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
     setTitleError('')
     setServerError('')
   }, [task, open, defaultSprintId])
-
-  // Esc fecha o modal
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
 
   if (!open || !activeProjectId) return null
 
@@ -130,30 +123,24 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
   const isPending = creating || updating
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="task-modal-title"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div className="flex max-h-[calc(100vh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-raised">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-          <h2 id="task-modal-title" className="text-base font-bold text-slate-900">
-            {isEdit ? 'Editar tarefa' : 'Nova tarefa'}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-            aria-label="Fechar"
-          >
-            <Icon name="close" className="h-5 w-5" />
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="lg"
+      title={isEdit ? 'Editar tarefa' : 'Nova tarefa'}
+      busy={isPending}
+      footer={
+        <>
+          <button type="button" onClick={onClose} disabled={isPending} className={button.ghost}>
+            Cancelar
           </button>
-        </div>
-
-        <div className="overflow-y-auto">
-          <form onSubmit={handleSubmit} noValidate className="space-y-4 p-5">
+          <button type="submit" form={formId} disabled={isPending} className={button.primary}>
+            {isPending ? 'Salvando…' : isEdit ? 'Salvar alterações' : 'Criar tarefa'}
+          </button>
+        </>
+      }
+    >
+          <form id={formId} onSubmit={handleSubmit} noValidate className="space-y-4">
             <div>
               <label htmlFor="task-title" className={labelClass}>
                 Título *
@@ -161,7 +148,6 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
               <input
                 id="task-title"
                 type="text"
-                autoFocus
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Ex.: Implementar filtro avançado de relatórios"
@@ -285,33 +271,14 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
                 {serverError}
               </p>
             )}
-
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-4">
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                disabled={isPending}
-                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white shadow-card transition-colors hover:bg-brand-700 disabled:opacity-60"
-              >
-                {isPending ? 'Salvando…' : isEdit ? 'Salvar alterações' : 'Criar tarefa'}
-              </button>
-            </div>
           </form>
 
           {/* Seção de comentários — só no modo edição */}
           {isEdit && task && (
-            <div className="px-5 pb-5">
+            <div className="mt-6">
               <CommentSection taskId={task.id} />
             </div>
           )}
-        </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
