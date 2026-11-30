@@ -54,9 +54,7 @@ export function Sidebar({ open, onClose, onCreateProject, onLogout }: SidebarPro
       {/* Marca */}
       <div className="flex h-16 items-center justify-between border-b border-slate-200 px-5">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white shadow-card">
-            <Icon name="logo" className="h-4 w-4" strokeWidth={2.5} />
-          </span>
+          <img src="/logo-icon.png" alt="" className="h-8 w-8 object-contain" />
           <div className="leading-none">
             <span className="block text-base font-bold tracking-tight text-slate-900">NexTask</span>
             <span className="text-[11px] font-medium text-slate-400">Scrum &amp; Kanban</span>

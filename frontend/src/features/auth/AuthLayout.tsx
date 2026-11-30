@@ -43,8 +43,8 @@ export function AuthLayout({ title, description, children, footer }: AuthLayoutP
       {/* Painel de marca — só em telas largas */}
       <aside className="relative hidden w-[44%] max-w-xl flex-col justify-between overflow-hidden bg-brand-600 p-10 text-white lg:flex">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-brand-600">
-            <Icon name="logo" className="h-4 w-4" strokeWidth={2.5} />
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white p-1.5">
+            <img src="/logo-icon.png" alt="" className="h-full w-full object-contain" />
           </span>
           <span className="text-lg font-bold tracking-tight">NexTask</span>
         </div>
@@ -69,9 +69,7 @@ export function AuthLayout({ title, description, children, footer }: AuthLayoutP
         <div className="w-full max-w-sm">
           {/* Marca compacta — telas pequenas */}
           <div className="mb-8 flex items-center gap-2.5 lg:hidden">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white shadow-card">
-              <Icon name="logo" className="h-4 w-4" strokeWidth={2.5} />
-            </span>
+            <img src="/logo-icon.png" alt="" className="h-8 w-8 object-contain" />
             <span className="text-base font-bold tracking-tight text-slate-900">NexTask</span>
           </div>
 
