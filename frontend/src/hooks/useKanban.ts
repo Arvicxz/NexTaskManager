@@ -32,12 +32,17 @@ interface KanbanResponse {
   take: number
 }
 
+/** Teto do backend para listagem de tarefas (MAX_TASK_TAKE). Sem ele, a API devolve só 50. */
+const SPRINT_TASKS_TAKE = 500
+
 export function useKanban(projectId: string | null, sprintId: string | null) {
   return useQuery<KanbanResponse>({
     queryKey: ['kanban', projectId, sprintId],
     queryFn: () =>
       api
-        .get<KanbanResponse>('/api/tasks', { params: { projectId, sprintId } })
+        .get<KanbanResponse>('/api/tasks', {
+          params: { projectId, sprintId, take: SPRINT_TASKS_TAKE },
+        })
         .then((r) => r.data),
     enabled: !!projectId && !!sprintId,
   })
