@@ -28,7 +28,7 @@ export default function KanbanPage() {
   }
 
   return (
-    <div className="h-full flex flex-col">
+    <>
       <KanbanBoard onCreateTask={handleCreateTask} onEditTask={handleEditTask} />
       <TaskModal
         open={taskModalOpen}
@@ -36,6 +36,6 @@ export default function KanbanPage() {
         task={editingTask}
         defaultSprintId={activeSprint?.id}
       />
-    </div>
+    </>
   )
 }

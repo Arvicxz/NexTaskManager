@@ -48,15 +48,36 @@ export function useKanban(projectId: string | null, sprintId: string | null) {
   })
 }
 
+/**
+ * Move a tarefa de coluna com atualização otimista: o card muda na hora e
+ * volta para a coluna original se a API recusar.
+ */
 export function useUpdateTaskStatus() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: TaskStatus; projectId: string; sprintId: string }) =>
       api.put<Task>(`/api/tasks/${id}`, { status }).then((r) => r.data),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: ['kanban', variables.projectId, variables.sprintId],
-      })
+    onMutate: async ({ id, status, projectId, sprintId }) => {
+      const key = ['kanban', projectId, sprintId]
+      await queryClient.cancelQueries({ queryKey: key })
+      const previous = queryClient.getQueryData<KanbanResponse>(key)
+      if (previous) {
+        queryClient.setQueryData<KanbanResponse>(key, {
+          ...previous,
+          tasks: previous.tasks.map((t) => (t.id === id ? { ...t, status } : t)),
+        })
+      }
+      return { previous }
+    },
+    onError: (_err, { projectId, sprintId }, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(['kanban', projectId, sprintId], context.previous)
+      }
+    },
+    onSettled: (_data, _err, { projectId, sprintId }) => {
+      queryClient.invalidateQueries({ queryKey: ['kanban', projectId, sprintId] })
+      // Contagens do dashboard dependem do status
+      queryClient.invalidateQueries({ queryKey: ['project', projectId] })
     },
   })
 }

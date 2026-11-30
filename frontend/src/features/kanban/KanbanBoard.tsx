@@ -1,29 +1,36 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   DndContext,
-  DragEndEvent,
   DragOverlay,
-  DragStartEvent,
   PointerSensor,
-  closestCenter,
+  closestCorners,
   useSensor,
   useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
 } from '@dnd-kit/core'
 import { useProjectStore } from '../../store/projectStore'
+import { useAuthStore } from '../../store/authStore'
 import { useSprints, useCreateSprint, useUpdateSprint } from '../../hooks/useSprints'
-import { useKanban, useUpdateTaskStatus, type Task, type TaskStatus } from '../../hooks/useKanban'
+import {
+  useKanban,
+  useUpdateTaskStatus,
+  type Task,
+  type TaskPriority,
+  type TaskStatus,
+} from '../../hooks/useKanban'
 import { KanbanColumn } from './KanbanColumn'
-import { TaskCard } from './TaskCard'
+import { TaskCardView } from './TaskCard'
 import { EmptyState } from '../../components/EmptyState'
 import { LoadingSpinner } from '../../components/LoadingSpinner'
+import { Icon } from '../../components/ui/Icon'
+import { PRIORITY_META, STATUS_META } from '../../lib/taskMeta'
+import { toast } from '../../store/toastStore'
 
-const COLUMNS: { status: TaskStatus; label: string }[] = [
-  { status: 'todo', label: 'A Fazer' },
-  { status: 'doing', label: 'Em Andamento' },
-  { status: 'testing', label: 'Testando' },
-  { status: 'review', label: 'Revisão' },
-  { status: 'done', label: 'Concluído' },
-]
+const COLUMNS: TaskStatus[] = ['todo', 'doing', 'testing', 'review', 'done']
+
+const inputClass =
+  'rounded-lg border border-slate-200 bg-white py-1.5 text-sm text-slate-700 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20'
 
 interface KanbanBoardProps {
   onCreateTask: () => void
@@ -32,11 +39,17 @@ interface KanbanBoardProps {
 
 export function KanbanBoard({ onCreateTask, onEditTask }: KanbanBoardProps) {
   const { activeProjectId } = useProjectStore()
+  const user = useAuthStore((s) => s.user)
+  const canManage = user?.role === 'ADMIN' || user?.role === 'MANAGER'
+
   const [activeDragTask, setActiveDragTask] = useState<Task | null>(null)
+  const [query, setQuery] = useState('')
+  const [priority, setPriority] = useState<TaskPriority | 'all'>('all')
+  const [confirmingClose, setConfirmingClose] = useState(false)
 
   const { data: sprintsData, isLoading: loadingSprints } = useSprints(activeProjectId)
-  const { mutate: createSprint, isPending: creatingS } = useCreateSprint()
-  const { mutate: updateSprint, isPending: startingS } = useUpdateSprint()
+  const { mutate: createSprint, isPending: creatingSprint } = useCreateSprint()
+  const { mutate: updateSprint, isPending: updatingSprint } = useUpdateSprint()
   const { mutate: updateTaskStatus } = useUpdateTaskStatus()
 
   const activeSprint = sprintsData?.find((s) => s.status === 'IN_PROGRESS') ?? null
@@ -46,170 +59,251 @@ export function KanbanBoard({ onCreateTask, onEditTask }: KanbanBoardProps) {
     activeProjectId,
     activeSprint?.id ?? null
   )
+  const tasks = useMemo(() => kanbanData?.tasks ?? [], [kanbanData])
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
-  )
+  const visibleTasks = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return tasks.filter((t) => {
+      const matchesQuery =
+        !q ||
+        t.title.toLowerCase().includes(q) ||
+        t.description?.toLowerCase().includes(q) ||
+        t.assignee?.name.toLowerCase().includes(q)
+      return matchesQuery && (priority === 'all' || t.priority === priority)
+    })
+  }, [tasks, query, priority])
+
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
 
   if (!activeProjectId) {
     return (
       <EmptyState
         title="Nenhum projeto selecionado"
-        message="Selecione um projeto na barra lateral para ver o Kanban"
+        message="Escolha um projeto na barra lateral para ver o quadro."
       />
     )
   }
 
   if (loadingSprints) return <LoadingSpinner />
 
-  // Sem sprint ativa — exibe opções de criar ou iniciar sprint
+  // Sem sprint ativa — oferece criar ou iniciar uma sprint
   if (!activeSprint) {
+    const nextPlanned = plannedSprints[0]
     return (
-      <div className="flex flex-col items-center justify-center h-full gap-4 p-8">
-        <div className="text-4xl">🏃</div>
-        <h2 className="text-lg font-semibold text-gray-700">Nenhuma sprint em andamento</h2>
-        <p className="text-sm text-gray-500 text-center max-w-sm">
-          Crie uma nova sprint ou inicie uma sprint planejada para ver o board Kanban.
-        </p>
-        <div className="flex gap-3">
-          <button
-            onClick={() =>
-              createSprint({
-                name: `Sprint ${(sprintsData?.length ?? 0) + 1}`,
-                projectId: activeProjectId,
-              })
-            }
-            disabled={creatingS}
-            className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:opacity-60"
-          >
-            {creatingS ? 'Criando...' : 'Nova Sprint'}
-          </button>
-
-          {plannedSprints.length > 0 && (
-            <button
-              onClick={() =>
-                updateSprint({
-                  id: plannedSprints[0].id,
-                  projectId: activeProjectId,
-                  status: 'IN_PROGRESS',
-                })
-              }
-              disabled={startingS}
-              className="px-4 py-2 rounded-lg border border-blue-600 text-blue-600 text-sm font-medium hover:bg-blue-50 disabled:opacity-60"
-            >
-              {startingS ? 'Iniciando...' : `Iniciar "${plannedSprints[0].name}"`}
-            </button>
-          )}
-        </div>
-      </div>
+      <EmptyState
+        icon="calendar"
+        title="Nenhuma sprint em andamento"
+        message={
+          canManage
+            ? 'Crie uma sprint ou inicie uma planejada para abrir o quadro.'
+            : 'Peça a um gerente do projeto para iniciar uma sprint.'
+        }
+        action={
+          canManage && (
+            <div className="flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  createSprint(
+                    { name: `Sprint ${(sprintsData?.length ?? 0) + 1}`, projectId: activeProjectId },
+                    { onError: () => toast.error('Não foi possível criar a sprint') }
+                  )
+                }
+                disabled={creatingSprint}
+                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white shadow-card hover:bg-brand-700 disabled:opacity-60"
+              >
+                {creatingSprint ? 'Criando…' : 'Nova sprint'}
+              </button>
+              {nextPlanned && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSprint(
+                      { id: nextPlanned.id, projectId: activeProjectId, status: 'IN_PROGRESS' },
+                      {
+                        onSuccess: () => toast.success(`${nextPlanned.name} iniciada`),
+                        onError: () => toast.error('Não foi possível iniciar a sprint'),
+                      }
+                    )
+                  }
+                  disabled={updatingSprint}
+                  className="rounded-lg border border-brand-200 bg-white px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50 disabled:opacity-60"
+                >
+                  {updatingSprint ? 'Iniciando…' : `Iniciar ${nextPlanned.name}`}
+                </button>
+              )}
+            </div>
+          )
+        }
+      />
     )
   }
 
-  const tasks = kanbanData?.tasks ?? []
-
-  // Agrupa tarefas por status
-  const tasksByStatus = COLUMNS.reduce<Record<TaskStatus, Task[]>>(
-    (acc, col) => {
-      acc[col.status] = tasks.filter((t) => t.status === col.status)
-      return acc
-    },
-    {} as Record<TaskStatus, Task[]>
-  )
+  const sprintId = activeSprint.id
 
   function handleDragStart(event: DragStartEvent) {
-    const task = tasks.find((t) => t.id === event.active.id)
-    setActiveDragTask(task ?? null)
+    setActiveDragTask(tasks.find((t) => t.id === event.active.id) ?? null)
   }
 
-  function handleDragEnd(event: DragEndEvent) {
+  function handleDragEnd({ active, over }: DragEndEvent) {
     setActiveDragTask(null)
-    const { active, over } = event
-    if (!over || active.id === over.id) return
+    if (!over) return
 
-    const taskId = active.id as string
-    const newStatus = over.id as TaskStatus
+    // O alvo pode ser a coluna (área vazia) ou outro card — nesse caso, a coluna dele
+    const overId = String(over.id)
+    const targetStatus = COLUMNS.includes(overId as TaskStatus)
+      ? (overId as TaskStatus)
+      : tasks.find((t) => t.id === overId)?.status
+    const task = tasks.find((t) => t.id === active.id)
+    if (!task || !targetStatus || task.status === targetStatus) return
 
-    // Verifica se o destino é uma coluna válida
-    if (!COLUMNS.some((c) => c.status === newStatus)) return
-
-    const task = tasks.find((t) => t.id === taskId)
-    if (!task || task.status === newStatus) return
-
-    updateTaskStatus({
-      id: taskId,
-      status: newStatus,
-      projectId: activeProjectId!,
-      sprintId: activeSprint!.id,
-    })
+    updateTaskStatus(
+      { id: task.id, status: targetStatus, projectId: activeProjectId!, sprintId },
+      {
+        onSuccess: () => toast.success(`Movida para "${STATUS_META[targetStatus].label}"`),
+        onError: (err: any) =>
+          toast.error(err.response?.data?.message ?? 'Não foi possível mover a tarefa'),
+      }
+    )
   }
+
+  function handleCloseSprint() {
+    updateSprint(
+      { id: sprintId, projectId: activeProjectId!, status: 'DONE' },
+      {
+        onSuccess: () => toast.success(`${activeSprint!.name} encerrada`),
+        onError: () => toast.error('Não foi possível encerrar a sprint'),
+        onSettled: () => setConfirmingClose(false),
+      }
+    )
+  }
+
+  const filterActive = query.trim() !== '' || priority !== 'all'
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Header do board */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 bg-white">
-        <div>
-          <h1 className="text-lg font-bold text-gray-900">Kanban</h1>
-          <p className="text-xs text-gray-500">
-            Sprint ativa:{' '}
-            <span className="font-medium text-blue-600">{activeSprint.name}</span>
-          </p>
+    <div className="space-y-4 p-4 sm:p-6">
+      {/* Barra de ferramentas */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="relative min-w-48 flex-1 sm:max-w-xs">
+          <Icon
+            name="search"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+          />
+          <label htmlFor="kanban-search" className="sr-only">
+            Buscar tarefa
+          </label>
+          <input
+            id="kanban-search"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar tarefa ou responsável…"
+            className={`${inputClass} w-full pl-9 pr-3`}
+          />
         </div>
-        <div className="flex items-center gap-3">
+
+        <label htmlFor="kanban-priority" className="sr-only">
+          Filtrar por prioridade
+        </label>
+        <select
+          id="kanban-priority"
+          value={priority}
+          onChange={(e) => setPriority(e.target.value as TaskPriority | 'all')}
+          className={`${inputClass} cursor-pointer px-3`}
+        >
+          <option value="all">Prioridade: todas</option>
+          {(Object.keys(PRIORITY_META) as TaskPriority[]).map((p) => (
+            <option key={p} value={p}>
+              {PRIORITY_META[p].label}
+            </option>
+          ))}
+        </select>
+
+        {filterActive && (
           <button
-            onClick={() =>
-              updateSprint({
-                id: activeSprint.id,
-                projectId: activeProjectId,
-                status: 'DONE',
-              })
-            }
-            className="text-sm text-gray-500 hover:text-gray-700 border border-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-50"
+            type="button"
+            onClick={() => {
+              setQuery('')
+              setPriority('all')
+            }}
+            className="text-xs font-semibold text-slate-500 hover:text-slate-700"
           >
-            Encerrar sprint
+            Limpar filtros
           </button>
+        )}
+
+        <div className="ml-auto flex items-center gap-2">
+          {canManage &&
+            (confirmingClose ? (
+              <div className="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 py-1 pl-3 pr-1 text-xs">
+                <span className="font-medium text-rose-700">Encerrar {activeSprint.name}?</span>
+                <button
+                  type="button"
+                  onClick={() => setConfirmingClose(false)}
+                  className="rounded-md px-2 py-1 font-medium text-slate-600 hover:bg-white"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCloseSprint}
+                  disabled={updatingSprint}
+                  className="rounded-md bg-rose-600 px-2 py-1 font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                >
+                  {updatingSprint ? 'Encerrando…' : 'Encerrar'}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmingClose(true)}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-800"
+              >
+                Encerrar sprint
+              </button>
+            ))}
           <button
+            type="button"
             onClick={onCreateTask}
-            className="text-sm bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 py-1.5 text-sm font-medium text-white shadow-card transition-colors hover:bg-brand-700"
           >
-            + Tarefa
+            <Icon name="plus" className="h-4 w-4" strokeWidth={2.5} />
+            Nova tarefa
           </button>
         </div>
       </div>
 
-      {/* Board */}
+      {/* Quadro */}
       {loadingTasks ? (
-        <LoadingSpinner />
+        <div className="grid auto-cols-[minmax(16rem,1fr)] grid-flow-col gap-4 overflow-hidden" aria-busy="true">
+          {COLUMNS.map((c) => (
+            <div key={c} className="h-72 animate-pulse rounded-xl border border-slate-200 bg-slate-100/70" />
+          ))}
+        </div>
       ) : (
         <DndContext
           sensors={sensors}
-          collisionDetection={closestCenter}
+          collisionDetection={closestCorners}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
+          onDragCancel={() => setActiveDragTask(null)}
         >
-          <div className="flex gap-4 p-6 overflow-x-auto flex-1">
-            {COLUMNS.map((col) => (
+          <div className="grid auto-cols-[minmax(16rem,1fr)] grid-flow-col items-start gap-4 overflow-x-auto pb-2">
+            {COLUMNS.map((status) => (
               <KanbanColumn
-                key={col.status}
-                status={col.status}
-                label={col.label}
-                tasks={tasksByStatus[col.status]}
+                key={status}
+                status={status}
+                tasks={visibleTasks.filter((t) => t.status === status)}
+                totalCount={tasks.filter((t) => t.status === status).length}
                 projectId={activeProjectId}
-                sprintId={activeSprint.id}
+                sprintId={sprintId}
                 onEditTask={onEditTask}
               />
             ))}
           </div>
 
-          {/* Overlay do card sendo arrastado */}
-          <DragOverlay>
-            {activeDragTask && (
-              <TaskCard
-                task={activeDragTask}
-                projectId={activeProjectId}
-                sprintId={activeSprint.id}
-                onEdit={() => {}}
-              />
-            )}
+          <DragOverlay dropAnimation={null}>
+            {activeDragTask && <TaskCardView task={activeDragTask} overlay />}
           </DragOverlay>
         </DndContext>
       )}
