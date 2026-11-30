@@ -1,21 +1,35 @@
-import { useState } from 'react'
-import { Outlet, useNavigate } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Outlet, useLocation, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import api from '../lib/api'
 import { useAuthStore } from '../store/authStore'
 import { Sidebar } from './layout/Sidebar'
+import { Topbar } from './layout/Topbar'
+import { Toaster } from './ui/Toaster'
 import { ProjectModal } from '../features/projects/ProjectModal'
 
 /**
- * Layout principal — Sidebar + área de conteúdo.
+ * Layout principal — Sidebar (fixa no desktop, drawer no mobile) + Topbar + conteúdo.
  * Gerencia o estado do ProjectModal para que a Sidebar possa abri-lo.
  */
 export function Layout() {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const queryClient = useQueryClient()
-  const user = useAuthStore((s) => s.user)
   const clearUser = useAuthStore((s) => s.clearUser)
   const [modalOpen, setModalOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  // Fecha o drawer ao trocar de rota
+  useEffect(() => setMenuOpen(false), [pathname])
+
+  // Esc fecha o drawer no mobile
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
 
   async function handleLogout() {
     try {
@@ -30,40 +44,33 @@ export function Layout() {
   }
 
   return (
-    <div className="flex min-h-screen bg-gray-100">
-      {/* Sidebar com lista de projetos e navegação */}
-      <Sidebar onCreateProject={() => setModalOpen(true)} />
+    <div className="flex min-h-screen">
+      {/* Overlay do drawer (mobile) */}
+      {menuOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-[1px] lg:hidden"
+          onClick={() => setMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
 
-      {/* Área principal */}
-      <div className="flex flex-1 flex-col overflow-hidden">
-        {/* Header */}
-        <header className="flex items-center justify-between bg-white border-b border-gray-200 px-6 py-3">
-          <div />
-          <div className="flex items-center gap-3">
-            {user && (
-              <span className="text-sm text-gray-600">
-                {user.name}{' '}
-                <span className="text-xs text-gray-400">({user.role})</span>
-              </span>
-            )}
-            <button
-              onClick={handleLogout}
-              className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 hover:text-red-600 transition-colors"
-              aria-label="Sair da conta"
-            >
-              Sair
-            </button>
-          </div>
-        </header>
+      <Sidebar
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        onCreateProject={() => setModalOpen(true)}
+        onLogout={handleLogout}
+      />
 
-        {/* Conteúdo da rota ativa */}
-        <main className="flex-1 overflow-auto">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Topbar onOpenMenu={() => setMenuOpen(true)} menuOpen={menuOpen} />
+
+        <main className="flex-1 overflow-x-hidden">
           <Outlet />
         </main>
       </div>
 
-      {/* Modal de criação de projeto */}
       <ProjectModal open={modalOpen} onClose={() => setModalOpen(false)} />
+      <Toaster />
     </div>
   )
 }

@@ -155,13 +155,14 @@ export default function ReportsPage() {
     <div className="p-6 space-y-5">
       {/* Header + botões de exportação */}
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-gray-900">Relatórios</h1>
+        {/* Título só na impressão — na tela ele está na Topbar */}
+        <div className="hidden print:block">
+          <h2 className="text-xl font-bold text-gray-900">Relatórios</h2>
           {project && (
             <p className="text-sm text-gray-500 mt-0.5">{project.name}</p>
           )}
         </div>
-        <div className="flex gap-2 no-print">
+        <div className="flex gap-2 no-print ml-auto">
           <button
             type="button"
             onClick={() => window.print()}

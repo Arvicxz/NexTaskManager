@@ -66,8 +66,10 @@ export default function BacklogPage() {
     <>
       <div className="flex flex-col gap-6 p-6 max-w-4xl mx-auto w-full">
         {/* Cabeçalho */}
-        <div className="flex items-center justify-between">
-          <h1 className="text-xl font-bold text-gray-900">Backlog</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-slate-500">
+            Planeje as sprints e distribua as tarefas que ainda não têm sprint.
+          </p>
           {canManage && (
             <button
               onClick={() => setShowSprintModal(true)}

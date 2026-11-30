@@ -165,10 +165,7 @@ export default function UsersPage() {
 
   return (
     <div className="p-6">
-      <div className="mb-6">
-        <h1 className="text-xl font-bold text-gray-900">Usuários</h1>
-        <p className="text-sm text-gray-500 mt-1">Gerencie as contas de usuários do sistema.</p>
-      </div>
+      <p className="mb-6 text-sm text-slate-500">Gerencie as contas de usuários do sistema.</p>
 
       {error && (
         <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600">
