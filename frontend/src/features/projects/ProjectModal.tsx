@@ -1,12 +1,19 @@
-import { useState, useEffect } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useState, useEffect, useId, useMemo } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import api from '../../lib/api'
 import type { ProjectSummary } from '../../hooks/useProjects'
 import type { ProjectMemberUser } from '../../hooks/useProject'
+import { useAuthStore } from '../../store/authStore'
+import { useProjectStore } from '../../store/projectStore'
+import { Modal } from '../../components/ui/Modal'
+import { Icon } from '../../components/ui/Icon'
+import { Avatar } from '../../components/ui/Avatar'
+import { button, field } from '../../components/ui/styles'
+import { toast } from '../../store/toastStore'
 
 const ProjectSchema = z.object({
-  name: z.string().min(1, 'Nome é obrigatório'),
+  name: z.string().trim().min(1, 'Nome é obrigatório'),
   description: z.string().optional(),
   memberIds: z.array(z.string().uuid()).default([]),
 })
@@ -20,20 +27,29 @@ interface ProjectModalProps {
 export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
   const queryClient = useQueryClient()
   const isEdit = !!project
+  const formId = useId()
+  const currentUser = useAuthStore((s) => s.user)
+  const setActiveProjectId = useProjectStore((s) => s.setActiveProjectId)
+  // GET /api/users é exclusivo de ADMIN — outros papéis não podem escolher membros
+  const canPickMembers = currentUser?.role === 'ADMIN'
 
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([])
-  const [availableUsers, setAvailableUsers] = useState<ProjectMemberUser[]>([])
+  const [memberQuery, setMemberQuery] = useState('')
   const [nameError, setNameError] = useState('')
   const [serverError, setServerError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  // Carrega lista de usuários ao abrir
-  useEffect(() => {
-    if (!open) return
-    api.get<ProjectMemberUser[]>('/api/users').then((r) => setAvailableUsers(r.data))
-  }, [open])
+  const {
+    data: availableUsers = [],
+    isLoading: loadingUsers,
+    isError: usersError,
+  } = useQuery<ProjectMemberUser[]>({
+    queryKey: ['users', 'admin'],
+    queryFn: () => api.get<ProjectMemberUser[]>('/api/users').then((r) => r.data),
+    enabled: open && canPickMembers,
+  })
 
   // Pré-popula campos no modo edição
   useEffect(() => {
@@ -46,9 +62,18 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
       setDescription('')
       setSelectedMemberIds([])
     }
+    setMemberQuery('')
     setNameError('')
     setServerError('')
   }, [project, open])
+
+  // O criador entra no projeto automaticamente (backend), então não aparece na lista
+  const selectableUsers = useMemo(() => {
+    const q = memberQuery.trim().toLowerCase()
+    return availableUsers
+      .filter((u) => u.id !== currentUser?.id)
+      .filter((u) => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
+  }, [availableUsers, memberQuery, currentUser?.id])
 
   function toggleMember(userId: string) {
     setSelectedMemberIds((prev) =>
@@ -72,8 +97,12 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
       if (isEdit) {
         await api.put(`/api/projects/${project.id}`, parsed.data)
         queryClient.invalidateQueries({ queryKey: ['project', project.id] })
+        toast.success('Projeto atualizado')
       } else {
-        await api.post('/api/projects', parsed.data)
+        const res = await api.post<{ id: string }>('/api/projects', parsed.data)
+        // Abre o projeto recém-criado
+        setActiveProjectId(res.data.id)
+        toast.success(`${parsed.data.name} criado`)
       }
       queryClient.invalidateQueries({ queryKey: ['projects'] })
       onClose()
@@ -84,106 +113,143 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
     }
   }
 
-  if (!open) return null
+  const selectedCount = selectedMemberIds.filter((id) => id !== currentUser?.id).length
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-      role="dialog"
-      aria-modal="true"
-      aria-label={isEdit ? 'Editar projeto' : 'Novo projeto'}
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={isEdit ? 'Editar projeto' : 'Novo projeto'}
+      description={isEdit ? undefined : 'Você será o dono do projeto e poderá gerenciar suas sprints.'}
+      busy={loading}
+      footer={
+        <>
+          <button type="button" onClick={onClose} disabled={loading} className={button.ghost}>
+            Cancelar
+          </button>
+          <button type="submit" form={formId} disabled={loading} className={button.primary}>
+            {loading ? 'Salvando…' : isEdit ? 'Salvar alterações' : 'Criar projeto'}
+          </button>
+        </>
+      }
     >
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-        <h2 className="mb-4 text-lg font-bold text-gray-900">
-          {isEdit ? 'Editar projeto' : 'Novo projeto'}
-        </h2>
+      <form id={formId} onSubmit={handleSubmit} noValidate className="space-y-4">
+        <div>
+          <label htmlFor="proj-name" className={field.label}>
+            Nome *
+          </label>
+          <input
+            id="proj-name"
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Ex.: Plataforma de relatórios"
+            className={field.input}
+            aria-invalid={!!nameError}
+            aria-describedby={nameError ? 'proj-name-error' : undefined}
+          />
+          {nameError && (
+            <p id="proj-name-error" className={field.error} role="alert">
+              {nameError}
+            </p>
+          )}
+        </div>
 
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          {/* Nome */}
-          <div>
-            <label htmlFor="proj-name" className="mb-1 block text-sm font-medium text-gray-700">
-              Nome
-            </label>
-            <input
-              id="proj-name"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-              aria-invalid={!!nameError}
-              aria-describedby={nameError ? 'proj-name-error' : undefined}
-            />
-            {nameError && (
-              <p id="proj-name-error" className="mt-1 text-xs text-red-600" role="alert">
-                {nameError}
-              </p>
+        <div>
+          <label htmlFor="proj-desc" className={field.label}>
+            Descrição <span className={field.optional}>(opcional)</span>
+          </label>
+          <textarea
+            id="proj-desc"
+            rows={3}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Objetivo do projeto, em uma ou duas frases"
+            className={`${field.input} resize-none`}
+          />
+        </div>
+
+        {/* Membros */}
+        <fieldset>
+          <div className="mb-1 flex items-center justify-between">
+            <legend className={`${field.label} mb-0`}>Membros</legend>
+            {canPickMembers && selectedCount > 0 && (
+              <span className="text-xs font-medium text-brand-700">
+                {selectedCount} {selectedCount === 1 ? 'selecionado' : 'selecionados'}
+              </span>
             )}
           </div>
 
-          {/* Descrição */}
-          <div>
-            <label htmlFor="proj-desc" className="mb-1 block text-sm font-medium text-gray-700">
-              Descrição <span className="text-gray-400">(opcional)</span>
-            </label>
-            <textarea
-              id="proj-desc"
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 resize-none"
-            />
-          </div>
-
-          {/* Membros */}
-          <div>
-            <p className="mb-2 text-sm font-medium text-gray-700">Membros</p>
-            <div className="max-h-40 overflow-y-auto space-y-1 rounded-lg border border-gray-200 p-2">
-              {availableUsers.length === 0 && (
-                <p className="text-xs text-gray-400 text-center py-2">Carregando...</p>
-              )}
-              {availableUsers.map((user) => (
-                <label
-                  key={user.id}
-                  className="flex items-center gap-2 cursor-pointer rounded px-2 py-1 hover:bg-gray-50"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedMemberIds.includes(user.id)}
-                    onChange={() => toggleMember(user.id)}
-                    className="rounded"
-                  />
-                  <span className="text-sm text-gray-700">{user.name}</span>
-                  <span className="text-xs text-gray-400 ml-auto">{user.email}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          {/* Erro do servidor */}
-          {serverError && (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600" role="alert">
-              {serverError}
+          {!canPickMembers ? (
+            <p className="rounded-lg border border-dashed border-slate-300 px-3 py-2.5 text-xs text-slate-500">
+              Você entra no projeto automaticamente. Apenas administradores podem escolher outros membros.
             </p>
+          ) : (
+            <div className="overflow-hidden rounded-lg border border-slate-200">
+              <div className="relative border-b border-slate-200">
+                <Icon
+                  name="search"
+                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                />
+                <input
+                  type="search"
+                  value={memberQuery}
+                  onChange={(e) => setMemberQuery(e.target.value)}
+                  placeholder="Buscar por nome ou e-mail…"
+                  aria-label="Buscar membros"
+                  className="w-full bg-white py-2 pl-8 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
+                />
+              </div>
+              <ul className="max-h-48 divide-y divide-slate-100 overflow-y-auto">
+                {loadingUsers ? (
+                  <li className="px-3 py-3 text-xs text-slate-400">Carregando usuários…</li>
+                ) : usersError ? (
+                  <li className="px-3 py-3 text-xs text-rose-600" role="alert">
+                    Não foi possível carregar os usuários.
+                  </li>
+                ) : selectableUsers.length === 0 ? (
+                  <li className="px-3 py-3 text-xs text-slate-400">
+                    {memberQuery ? 'Nenhum usuário encontrado.' : 'Nenhum outro usuário cadastrado.'}
+                  </li>
+                ) : (
+                  selectableUsers.map((user) => {
+                    const checked = selectedMemberIds.includes(user.id)
+                    return (
+                      <li key={user.id}>
+                        <label
+                          className={`flex cursor-pointer items-center gap-3 px-3 py-2 transition-colors ${
+                            checked ? 'bg-brand-50/60' : 'hover:bg-slate-50'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleMember(user.id)}
+                            className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                          />
+                          <span aria-hidden="true">
+                            <Avatar name={user.name} size="xs" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium text-slate-700">{user.name}</span>
+                            <span className="block truncate text-xs text-slate-400">{user.email}</span>
+                          </span>
+                        </label>
+                      </li>
+                    )
+                  })
+                )}
+              </ul>
+            </div>
           )}
+        </fieldset>
 
-          <div className="flex gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 rounded-lg border border-gray-200 py-2 text-sm text-gray-600 hover:bg-gray-50"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex-1 rounded-lg bg-blue-600 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
-            >
-              {loading ? 'Salvando...' : isEdit ? 'Salvar' : 'Criar'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        {serverError && (
+          <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">
+            {serverError}
+          </p>
+        )}
+      </form>
+    </Modal>
   )
 }
