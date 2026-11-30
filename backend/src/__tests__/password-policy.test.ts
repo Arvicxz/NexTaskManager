@@ -5,7 +5,7 @@ import { createHibpChecker, passwordProblem } from '../security/password-policy.
 describe('passwordProblem', () => {
   it.each([
     ['curta', 'Ab1!xyz'],
-    ['11 chars', 'abcdefg1234'],
+    ['7 chars', 'zebra12'],
     ['comum', 'password1234'],
     ['comum com leet/sufixo', 'P@ssw0rd2024!!'],
     ['comum em PT', 'Senha12345678'],

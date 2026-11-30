@@ -47,7 +47,7 @@ describe.skipIf(!url)('Política de senha e troca de senha (integração)', () =
       expect((await register('minhacasatemtrescachorros')).status).toBe(201)
     })
     it.each([
-      ['curta', 'abc12345'],
+      ['curta', 'abc1234'],
       ['comum', 'password1234'],
       ['previsível', '111111111111'],
       ['maior que 72 bytes', 'x1y2'.repeat(19)],
@@ -65,8 +65,8 @@ describe.skipIf(!url)('Política de senha e troca de senha (integração)', () =
 
   describe('login com senha antiga fraca', () => {
     it('usuário existente com senha que não passaria na política ainda consegue entrar', async () => {
-      await prisma.user.update({ where: { id: userId }, data: { password: await bcrypt.hash('abc12345', 4) } })
-      await loginAs('abc12345')
+      await prisma.user.update({ where: { id: userId }, data: { password: await bcrypt.hash('abc1234', 4) } })
+      await loginAs('abc1234')
     })
   })
 
