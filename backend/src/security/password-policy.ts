@@ -3,12 +3,12 @@ import { z } from 'zod'
 
 /**
  * Política de senha (NIST SP 800-63B): comprimento em vez de regras de composição.
- * - mínimo 12 caracteres (frases longas são bem-vindas); sem exigir maiúscula/número/símbolo;
+ * - mínimo 8 caracteres (frases longas são bem-vindas); sem exigir maiúscula/número/símbolo;
  * - máximo 72 BYTES: o bcrypt ignora silenciosamente o que passar disso;
  * - bloqueia senhas comuns, sequências/repetições e senhas derivadas de nome/email;
  * - opcionalmente recusa senhas vazadas (Have I Been Pwned, k-anonymity).
  */
-export const PASSWORD_MIN_LENGTH = 12
+export const PASSWORD_MIN_LENGTH = 8
 export const PASSWORD_MAX_BYTES = 72
 
 // Palavras-base muito comuns (EN/PT). A checagem ignora caixa, acentos, leetspeak e sufixos/prefixos não alfabéticos.
@@ -36,7 +36,7 @@ function forms(pw: string): string[] {
 
 const SEQUENCES = ['abcdefghijklmnopqrstuvwxyz', '01234567890', 'qwertyuiopasdfghjklzxcvbnm']
 
-/** Repetições e sequências que não valem como senha mesmo com 12+ caracteres. */
+/** Repetições e sequências que não valem como senha mesmo com 8+ caracteres. */
 function isTrivialPattern(pw: string): boolean {
   const s = pw.toLowerCase()
   if (new Set(s).size <= 3) return true // aaaaaaaaaaaa, 121212121212
