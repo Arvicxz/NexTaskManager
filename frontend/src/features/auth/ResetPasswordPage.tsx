@@ -5,7 +5,7 @@ import api from '../../lib/api'
 
 const ResetSchema = z
   .object({
-    password: z.string().min(12, 'Senha deve ter no mínimo 12 caracteres').refine((v) => new TextEncoder().encode(v).length <= 72, 'Senha deve ter no máximo 72 bytes'),
+    password: z.string().min(8, 'Senha deve ter no mínimo 8 caracteres').refine((v) => new TextEncoder().encode(v).length <= 72, 'Senha deve ter no máximo 72 bytes'),
     confirm: z.string(),
   })
   .refine((v) => v.password === v.confirm, {
