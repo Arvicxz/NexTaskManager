@@ -8,6 +8,7 @@ import {
   createResetLinkHandler,
   disableUserHandler,
   enableUserHandler,
+  searchUsersHandler,
 } from './user.controller.js'
 
 import { limitBy, limits } from '../../security/rate-limit.js'
@@ -23,4 +24,13 @@ export async function userRoutes(fastify: FastifyInstance) {
   fastify.post('/:id/reset-link', createResetLinkHandler)
   fastify.post('/:id/disable', disableUserHandler)
   fastify.post('/:id/enable', enableUserHandler)
+}
+
+/**
+ * Busca de usuários para gestores (ADMIN e MANAGER), em plugin próprio: o limite
+ * administrativo de userRoutes (30/min) seria estourado por uma busca enquanto se digita.
+ */
+export async function userDirectoryRoutes(fastify: FastifyInstance) {
+  fastify.addHook('preHandler', limitBy(limits.userSearch, 'user'))
+  fastify.get('/search', searchUsersHandler)
 }

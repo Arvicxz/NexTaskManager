@@ -149,4 +149,6 @@ export const limits = {
   passwordResetConfirmIp: { scope: 'pwreset-confirm:ip', max: 10, windowSec: 3600, blockSec: 3600 },
   passwordResetEmail: { scope: 'pwreset:email', max: 3, windowSec: 3600, blockSec: 3600 },
   admin: { scope: 'admin:user', max: 30, windowSec: 60, blockSec: 300 },
+  // Busca de usuários (autocomplete de membros): generosa, mas limita varredura do diretório
+  userSearch: { scope: 'user-search:user', max: 120, windowSec: 60, blockSec: 120 },
 } satisfies Record<string, LimitRule>

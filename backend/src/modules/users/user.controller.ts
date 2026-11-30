@@ -5,11 +5,29 @@ import bcrypt from 'bcrypt'
 import { audit } from '../../audit/audit.js'
 import { HttpError } from '../../authorization/access.js'
 import { loadTarget, assertNotEmergency, assertNotLastAdmin } from '../../security/admin-policy.js'
-import { getAllUsers, deleteUser, listResetRequests } from './user.service.js'
+import { getAllUsers, deleteUser, listResetRequests, searchUsers } from './user.service.js'
 import {
   buildResetUrl,
   createPasswordResetTokenForUser,
 } from '../auth/password-reset.service.js'
+
+/** Limites da busca: resultados curtos (autocomplete) e termo com tamanho razoável. */
+export const USER_SEARCH_MAX_TAKE = 50
+const SearchQuerySchema = z.object({
+  q: z.string().max(100, 'Busca deve ter no máximo 100 caracteres').optional(),
+  take: z.coerce.number().int().min(1).max(USER_SEARCH_MAX_TAKE).default(20),
+})
+
+/** GET /api/users/search — diretório para montar a equipe de um projeto (ADMIN e MANAGER). */
+export async function searchUsersHandler(req: FastifyRequest, reply: FastifyReply) {
+  const role = req.session.user!.role
+  if (role !== 'ADMIN' && role !== 'MANAGER') {
+    return reply.status(403).send({ message: 'Acesso negado' })
+  }
+  const parsed = SearchQuerySchema.safeParse(req.query)
+  if (!parsed.success) return reply.status(400).send({ message: parsed.error.issues[0].message })
+  return reply.send(await searchUsers(req.server.prisma, parsed.data))
+}
 
 export async function listAllUsers(req: FastifyRequest, reply: FastifyReply) {
   if (req.session.user!.role !== 'ADMIN') {

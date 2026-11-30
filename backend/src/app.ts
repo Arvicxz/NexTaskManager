@@ -13,7 +13,7 @@ import { createResendMailer } from './mail/resend.mailer.js'
 import { HttpError } from './authorization/access.js'
 import { authRoutes } from './modules/auth/auth.routes.js'
 import { projectRoutes } from './modules/projects/project.routes.js'
-import { userRoutes } from './modules/users/user.routes.js'
+import { userRoutes, userDirectoryRoutes } from './modules/users/user.routes.js'
 import { sprintRoutes } from './modules/sprints/sprint.routes.js'
 import { taskRoutes } from './modules/tasks/task.routes.js'
 import { commentRoutes } from './modules/comments/comment.routes.js'
@@ -92,6 +92,7 @@ export async function buildApp(opts: { logger?: boolean; trustProxy?: boolean | 
   await fastify.register(authRoutes, { prefix: '/api/auth' })
   await fastify.register(projectRoutes, { prefix: '/api/projects' })
   await fastify.register(userRoutes, { prefix: '/api/users' })
+  await fastify.register(userDirectoryRoutes, { prefix: '/api/users' })
   await fastify.register(sprintRoutes, { prefix: '/api/sprints' })
   await fastify.register(taskRoutes, { prefix: '/api/tasks' })
   // Comentários ficam sob /api/tasks/:id/comments

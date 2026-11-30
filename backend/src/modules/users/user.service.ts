@@ -38,3 +38,29 @@ export async function listResetRequests(prisma: PrismaClient, p: { skip: number;
   })
   return rows.map((r) => ({ id: r.id, createdAt: r.createdAt, user: r.user }))
 }
+
+/**
+ * Diretório de usuários para escolher membros de projeto (ADMIN e MANAGER).
+ * Expõe só o necessário para identificar a pessoa — sem papel, datas ou flags de conta —
+ * e omite contas desativadas e a conta de emergência, que não devem virar membros.
+ */
+export async function searchUsers(prisma: PrismaClient, p: { q?: string; take: number }) {
+  const q = p.q?.trim()
+  return prisma.user.findMany({
+    where: {
+      disabledAt: null,
+      isEmergency: false,
+      ...(q
+        ? {
+            OR: [
+              { name: { contains: q, mode: 'insensitive' } },
+              { email: { contains: q, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    },
+    select: { id: true, name: true, email: true },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    take: p.take,
+  })
+}
