@@ -5,6 +5,9 @@ import { useProject } from '../../hooks/useProject'
 import { useSprints } from '../../hooks/useSprints'
 import { useCreateTask, useUpdateTask, type Task, type TaskStatus, type TaskPriority } from '../../hooks/useKanban'
 import { CommentSection } from '../comments/CommentSection'
+import { Icon } from '../../components/ui/Icon'
+import { PRIORITY_META, STATUS_META, STATUS_ORDER } from '../../lib/taskMeta'
+import { toast } from '../../store/toastStore'
 
 const TaskSchema = z.object({
   title: z.string().min(1, 'Título é obrigatório'),
@@ -15,6 +18,10 @@ const TaskSchema = z.object({
   sprintId: z.string().uuid().optional().or(z.literal('')),
   dueDate: z.string().optional(),
 })
+
+const labelClass = 'mb-1 block text-xs font-semibold text-slate-700'
+const fieldClass =
+  'w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20'
 
 interface TaskModalProps {
   open: boolean
@@ -64,6 +71,14 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
     setServerError('')
   }, [task, open, defaultSprintId])
 
+  // Esc fecha o modal
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
   if (!open || !activeProjectId) return null
 
   function handleSubmit(e: React.FormEvent) {
@@ -91,7 +106,10 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
       updateTask(
         { id: task.id, ...payload },
         {
-          onSuccess: () => onClose(),
+          onSuccess: () => {
+            toast.success('Tarefa atualizada')
+            onClose()
+          },
           onError: (err: any) => setServerError(err.response?.data?.message ?? 'Erro ao salvar'),
         }
       )
@@ -99,7 +117,10 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
       createTask(
         { ...payload, projectId: activeProjectId! },
         {
-          onSuccess: () => onClose(),
+          onSuccess: () => {
+            toast.success('Tarefa criada')
+            onClose()
+          },
           onError: (err: any) => setServerError(err.response?.data?.message ?? 'Erro ao criar'),
         }
       )
@@ -110,143 +131,186 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="task-modal-title"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl max-h-screen overflow-y-auto">
-        <h2 className="mb-4 text-lg font-bold text-gray-900">
-          {isEdit ? 'Editar tarefa' : 'Nova tarefa'}
-        </h2>
+      <div className="flex max-h-[calc(100vh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-raised">
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+          <h2 id="task-modal-title" className="text-base font-bold text-slate-900">
+            {isEdit ? 'Editar tarefa' : 'Nova tarefa'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            aria-label="Fechar"
+          >
+            <Icon name="close" className="h-5 w-5" />
+          </button>
+        </div>
 
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          {/* Título */}
-          <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">Título</label>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-            />
-            {titleError && <p className="mt-1 text-xs text-red-600">{titleError}</p>}
-          </div>
-
-          {/* Descrição */}
-          <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">
-              Descrição <span className="text-gray-400">(opcional)</span>
-            </label>
-            <textarea
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 resize-none"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            {/* Prioridade */}
+        <div className="overflow-y-auto">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4 p-5">
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Prioridade</label>
-              <select
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
-              >
-                <option value="low">Baixa</option>
-                <option value="medium">Média</option>
-                <option value="high">Alta</option>
-              </select>
+              <label htmlFor="task-title" className={labelClass}>
+                Título *
+              </label>
+              <input
+                id="task-title"
+                type="text"
+                autoFocus
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Ex.: Implementar filtro avançado de relatórios"
+                aria-invalid={!!titleError}
+                aria-describedby={titleError ? 'task-title-error' : undefined}
+                className={fieldClass}
+              />
+              {titleError && (
+                <p id="task-title-error" className="mt-1 text-xs text-rose-600">
+                  {titleError}
+                </p>
+              )}
             </div>
 
-            {/* Status */}
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Status</label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as TaskStatus)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
-              >
-                <option value="backlog">Backlog</option>
-                <option value="todo">A Fazer</option>
-                <option value="doing">Em Andamento</option>
-                <option value="testing">Testando</option>
-                <option value="review">Revisão</option>
-                <option value="done">Concluído</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            {/* Responsável */}
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Responsável</label>
-              <select
-                value={assignedToUserId}
-                onChange={(e) => setAssignedToUserId(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
-              >
-                <option value="">Sem responsável</option>
-                {project?.members.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name}</option>
-                ))}
-              </select>
+              <label htmlFor="task-description" className={labelClass}>
+                Descrição <span className="font-normal text-slate-400">(opcional)</span>
+              </label>
+              <textarea
+                id="task-description"
+                rows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className={`${fieldClass} resize-none`}
+              />
             </div>
 
-            {/* Sprint */}
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Sprint</label>
-              <select
-                value={sprintId}
-                onChange={(e) => setSprintId(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
-              >
-                <option value="">Sem sprint</option>
-                {sprints?.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-              </select>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="task-priority" className={labelClass}>
+                  Prioridade
+                </label>
+                <select
+                  id="task-priority"
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value as TaskPriority)}
+                  className={fieldClass}
+                >
+                  {(['low', 'medium', 'high'] as const).map((p) => (
+                    <option key={p} value={p}>
+                      {PRIORITY_META[p].label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="task-status" className={labelClass}>
+                  Status
+                </label>
+                <select
+                  id="task-status"
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as TaskStatus)}
+                  className={fieldClass}
+                >
+                  {STATUS_ORDER.map((s) => (
+                    <option key={s} value={s}>
+                      {STATUS_META[s].label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-          </div>
 
-          {/* Data de vencimento */}
-          <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">
-              Data de vencimento <span className="text-gray-400">(opcional)</span>
-            </label>
-            <input
-              type="date"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
-            />
-          </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="task-assignee" className={labelClass}>
+                  Responsável
+                </label>
+                <select
+                  id="task-assignee"
+                  value={assignedToUserId}
+                  onChange={(e) => setAssignedToUserId(e.target.value)}
+                  className={fieldClass}
+                >
+                  <option value="">Sem responsável</option>
+                  {project?.members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          {serverError && (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{serverError}</p>
+              <div>
+                <label htmlFor="task-sprint" className={labelClass}>
+                  Sprint
+                </label>
+                <select
+                  id="task-sprint"
+                  value={sprintId}
+                  onChange={(e) => setSprintId(e.target.value)}
+                  className={fieldClass}
+                >
+                  <option value="">Sem sprint</option>
+                  {sprints?.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="task-due" className={labelClass}>
+                Prazo <span className="font-normal text-slate-400">(opcional)</span>
+              </label>
+              <input
+                id="task-due"
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className={fieldClass}
+              />
+            </div>
+
+            {serverError && (
+              <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">
+                {serverError}
+              </p>
+            )}
+
+            <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-4">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white shadow-card transition-colors hover:bg-brand-700 disabled:opacity-60"
+              >
+                {isPending ? 'Salvando…' : isEdit ? 'Salvar alterações' : 'Criar tarefa'}
+              </button>
+            </div>
+          </form>
+
+          {/* Seção de comentários — só no modo edição */}
+          {isEdit && task && (
+            <div className="px-5 pb-5">
+              <CommentSection taskId={task.id} />
+            </div>
           )}
-
-          <div className="flex gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 rounded-lg border border-gray-200 py-2 text-sm text-gray-600 hover:bg-gray-50"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={isPending}
-              className="flex-1 rounded-lg bg-blue-600 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
-            >
-              {isPending ? 'Salvando...' : isEdit ? 'Salvar' : 'Criar'}
-            </button>
-          </div>
-        </form>
-
-        {/* Seção de comentários — só no modo edição */}
-        {isEdit && task && <CommentSection taskId={task.id} />}
+        </div>
       </div>
     </div>
   )
