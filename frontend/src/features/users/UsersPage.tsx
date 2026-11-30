@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Navigate } from 'react-router'
 import { useAuthStore } from '../../store/authStore'
 import {
@@ -9,19 +9,20 @@ import {
   type AdminUser,
   type ResetLink,
 } from '../../hooks/useUsers'
+import { Modal } from '../../components/ui/Modal'
+import { Icon } from '../../components/ui/Icon'
+import { Avatar } from '../../components/ui/Avatar'
+import { button, field, table } from '../../components/ui/styles'
+import { toast } from '../../store/toastStore'
 
-const ROLE_BADGES: Record<AdminUser['role'], { label: string; className: string }> = {
-  ADMIN: { label: 'Admin', className: 'bg-red-100 text-red-700' },
-  MANAGER: { label: 'Gerente', className: 'bg-purple-100 text-purple-700' },
-  MEMBER: { label: 'Membro', className: 'bg-gray-100 text-gray-600' },
+const ROLE_META: Record<AdminUser['role'], { label: string; plural: string; badge: string }> = {
+  ADMIN: { label: 'Administrador', plural: 'administradores', badge: 'bg-rose-50 text-rose-700 border-rose-200/70' },
+  MANAGER: { label: 'Gerente', plural: 'gerentes', badge: 'bg-brand-50 text-brand-700 border-brand-200/70' },
+  MEMBER: { label: 'Membro', plural: 'membros', badge: 'bg-slate-50 text-slate-600 border-slate-200' },
 }
 
 function formatDate(dateStr: string) {
-  return new Date(dateStr).toLocaleDateString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  })
+  return new Date(dateStr).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
 }
 
 // ── Modal de confirmação de exclusão ─────────────────────────────────────────
@@ -35,38 +36,28 @@ interface DeleteModalProps {
 
 function UserDeleteModal({ user, onConfirm, onCancel, isPending }: DeleteModalProps) {
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-        <h2 className="text-base font-bold text-gray-900 mb-2">Deletar usuário</h2>
-        <p className="text-sm text-gray-600 mb-6">
-          Tem certeza que deseja deletar{' '}
-          <span className="font-semibold text-gray-900">{user.name}</span>? Esta ação não pode
-          ser desfeita.
-        </p>
-        <div className="flex gap-3">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={isPending}
-            className="flex-1 rounded-lg border border-gray-200 py-2 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50"
-          >
+    <Modal
+      open
+      onClose={onCancel}
+      size="sm"
+      title="Excluir usuário?"
+      busy={isPending}
+      footer={
+        <>
+          <button type="button" onClick={onCancel} disabled={isPending} className={button.ghost}>
             Cancelar
           </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={isPending}
-            className="flex-1 rounded-lg bg-red-600 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60"
-          >
-            {isPending ? 'Deletando...' : 'Deletar'}
+          <button type="button" onClick={onConfirm} disabled={isPending} className={button.danger}>
+            {isPending ? 'Excluindo…' : 'Excluir usuário'}
           </button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <p className="text-sm text-slate-600">
+        A conta de <span className="font-semibold text-slate-900">{user.name}</span> ({user.email}) será
+        excluída. Esta ação não pode ser desfeita.
+      </p>
+    </Modal>
   )
 }
 
@@ -82,55 +73,54 @@ function ResetLinkModal({ userName, link, onClose }: ResetLinkModalProps) {
   const [copied, setCopied] = useState(false)
 
   async function copy() {
-    await navigator.clipboard.writeText(link.url)
-    setCopied(true)
+    try {
+      await navigator.clipboard.writeText(link.url)
+      setCopied(true)
+    } catch {
+      // Clipboard API exige contexto seguro e permissão — o campo continua selecionável
+      toast.error('Não foi possível copiar. Selecione o link e copie manualmente.')
+    }
   }
 
+  const expiresAt = new Date(link.expiresAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-        <h2 className="mb-2 text-base font-bold text-gray-900">Link de redefinição de senha</h2>
-        <p className="mb-3 text-sm text-gray-600">
-          Entregue este link a <span className="font-semibold text-gray-900">{userName}</span> por
-          um canal seguro. Ele vale por 30 minutos, funciona uma única vez e{' '}
-          <span className="font-semibold">não será mostrado novamente</span>.
-        </p>
-        <input
-          readOnly
-          value={link.url}
-          onFocus={(e) => e.currentTarget.select()}
-          aria-label="Link de redefinição"
-          className="mb-1 w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-xs text-gray-700"
-        />
-        <p className="mb-5 text-xs text-gray-400">
-          Expira às{' '}
-          {new Date(link.expiresAt).toLocaleTimeString('pt-BR', {
-            hour: '2-digit',
-            minute: '2-digit',
-          })}
-        </p>
-        <div className="flex gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 rounded-lg border border-gray-200 py-2 text-sm text-gray-600 hover:bg-gray-50"
-          >
+    <Modal
+      open
+      onClose={onClose}
+      title="Link de redefinição de senha"
+      description={`Para ${userName}`}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={button.ghost}>
             Fechar
           </button>
-          <button
-            type="button"
-            onClick={copy}
-            className="flex-1 rounded-lg bg-blue-600 py-2 text-sm font-medium text-white hover:bg-blue-700"
-          >
-            {copied ? 'Copiado!' : 'Copiar link'}
+          <button type="button" onClick={copy} className={button.primary}>
+            <Icon name={copied ? 'check' : 'key'} className="h-4 w-4" />
+            {copied ? 'Copiado' : 'Copiar link'}
           </button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <p className="mb-3 text-sm text-slate-600">
+        Entregue este link por um canal seguro. Ele vale por 30 minutos, funciona uma única vez e{' '}
+        <span className="font-semibold text-slate-900">não será mostrado novamente</span>.
+      </p>
+      <label htmlFor="reset-link" className="sr-only">
+        Link de redefinição
+      </label>
+      <input
+        id="reset-link"
+        readOnly
+        value={link.url}
+        onFocus={(e) => e.currentTarget.select()}
+        className={`${field.input} font-mono text-xs`}
+      />
+      <p className="mt-1.5 flex items-center gap-1 text-xs text-slate-500">
+        <Icon name="clock" className="h-3.5 w-3.5" />
+        Expira às {expiresAt}
+      </p>
+    </Modal>
   )
 }
 
@@ -142,8 +132,15 @@ export default function UsersPage() {
   const { mutate: deleteUser, isPending: deleting } = useDeleteUser()
   const [userToDelete, setUserToDelete] = useState<AdminUser | null>(null)
   const { data: resetRequests = [] } = useResetRequests()
-  const { mutate: createResetLink, isPending: creatingLink, error: linkError } = useCreateResetLink()
+  const { mutate: createResetLink, isPending: creatingLink } = useCreateResetLink()
   const [generated, setGenerated] = useState<{ userName: string; link: ResetLink } | null>(null)
+  const [query, setQuery] = useState('')
+
+  const filteredUsers = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return users
+    return users.filter((u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
+  }, [users, query])
 
   // Guard de role no frontend — backend também rejeita com 403
   if (currentUser?.role !== 'ADMIN') {
@@ -152,58 +149,90 @@ export default function UsersPage() {
 
   function handleConfirmDelete() {
     if (!userToDelete) return
+    const name = userToDelete.name
     deleteUser(userToDelete.id, {
-      onSuccess: () => setUserToDelete(null),
+      onSuccess: () => {
+        setUserToDelete(null)
+        toast.success(`${name} excluído(a)`)
+      },
+      onError: (err: any) => toast.error(err.response?.data?.message ?? 'Não foi possível excluir o usuário'),
     })
   }
 
   function handleGenerateLink(userId: string, userName: string) {
     createResetLink(userId, {
       onSuccess: (link) => setGenerated({ userName, link }),
+      onError: () => toast.error('Não foi possível gerar o link. Tente novamente.'),
     })
   }
 
+  const roleCounts = users.reduce<Record<string, number>>((acc, u) => {
+    acc[u.role] = (acc[u.role] ?? 0) + 1
+    return acc
+  }, {})
+
   return (
-    <div className="p-6">
-      <p className="mb-6 text-sm text-slate-500">Gerencie as contas de usuários do sistema.</p>
+    <div className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6">
+      <div>
+        <p className="text-sm text-slate-500">Gerencie as contas e o acesso das pessoas ao sistema.</p>
+        {!isLoading && users.length > 0 && (
+          <p className="mt-1 text-xs text-slate-400">
+            {users.length} {users.length === 1 ? 'conta' : 'contas'} •{' '}
+            {(['ADMIN', 'MANAGER', 'MEMBER'] as const)
+              .map((r) => {
+                const n = roleCounts[r] ?? 0
+                return `${n} ${n === 1 ? ROLE_META[r].label.toLowerCase() : ROLE_META[r].plural}`
+              })
+              .join(' • ')}
+          </p>
+        )}
+      </div>
 
       {error && (
-        <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600">
-          Erro ao carregar usuários. Tente novamente.
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">
+          Erro ao carregar usuários. Recarregue a página para tentar novamente.
         </div>
       )}
 
-      {linkError && (
-        <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600" role="alert">
-          Não foi possível gerar o link. Tente novamente.
-        </div>
-      )}
-
+      {/* Pedidos de recuperação de senha */}
       {resetRequests.length > 0 && (
         <section
           aria-labelledby="reset-requests-title"
-          className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4"
+          className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 shadow-card"
         >
-          <h2 id="reset-requests-title" className="mb-3 text-sm font-semibold text-amber-900">
-            Pedidos de recuperação de senha ({resetRequests.length})
-          </h2>
+          <div className="mb-3 flex items-center gap-2">
+            <span className="rounded-lg bg-amber-100 p-1.5 text-amber-700">
+              <Icon name="key" className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 id="reset-requests-title" className="text-sm font-bold text-amber-900">
+                Pedidos de recuperação de senha ({resetRequests.length})
+              </h2>
+              <p className="text-xs text-amber-800/80">Gere um link e entregue à pessoa por um canal seguro.</p>
+            </div>
+          </div>
           <ul className="space-y-2">
             {resetRequests.map((r) => (
               <li
                 key={r.id}
-                className="flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm"
+                className="flex items-center justify-between gap-3 rounded-lg border border-amber-100 bg-white px-3 py-2 text-sm"
               >
-                <div className="min-w-0">
-                  <p className="truncate font-medium text-gray-800">{r.user.name}</p>
-                  <p className="truncate text-xs text-gray-500">
-                    {r.user.email} · pedido em {formatDate(r.createdAt)}
-                  </p>
+                <div className="flex min-w-0 items-center gap-3">
+                  <span aria-hidden="true">
+                    <Avatar name={r.user.name} size="sm" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-slate-800">{r.user.name}</p>
+                    <p className="truncate text-xs text-slate-500">
+                      {r.user.email} • pedido em {formatDate(r.createdAt)}
+                    </p>
+                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleGenerateLink(r.user.id, r.user.name)}
                   disabled={creatingLink}
-                  className="shrink-0 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                  className={button.sm.primary}
                 >
                   Gerar link
                 </button>
@@ -213,83 +242,117 @@ export default function UsersPage() {
         </section>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-        <table className="w-full text-sm">
+      {/* Busca */}
+      <div className="relative max-w-sm">
+        <Icon
+          name="search"
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+        />
+        <label htmlFor="users-search" className="sr-only">
+          Buscar usuário
+        </label>
+        <input
+          id="users-search"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Buscar por nome ou e-mail…"
+          className={`${field.input} bg-white py-1.5 pl-9`}
+        />
+      </div>
+
+      {/* Tabela */}
+      <div className={table.wrapper}>
+        <table className={table.table}>
           <thead>
-            <tr className="border-b border-gray-100 bg-gray-50">
-              <th className="px-4 py-3 text-left font-medium text-gray-500">Nome</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-500">E-mail</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-500">Role</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-500">Criado em</th>
-              <th className="px-4 py-3 text-right font-medium text-gray-500">Ações</th>
+            <tr className={table.headRow}>
+              <th scope="col" className={table.th}>Usuário</th>
+              <th scope="col" className={table.th}>Papel</th>
+              <th scope="col" className={`${table.th} hidden md:table-cell`}>Criado em</th>
+              <th scope="col" className={`${table.th} text-right`}>
+                <span className="sr-only">Ações</span>
+              </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-slate-100">
             {isLoading ? (
               Array.from({ length: 4 }).map((_, i) => (
-                <tr key={i} className="border-b border-gray-50 animate-pulse">
-                  <td className="px-4 py-3">
-                    <div className="h-4 w-32 rounded bg-gray-200" />
+                <tr key={i} className="animate-pulse">
+                  <td className={table.td}>
+                    <div className="flex items-center gap-3">
+                      <div className="h-7 w-7 rounded-full bg-slate-200" />
+                      <div className="space-y-1.5">
+                        <div className="h-3.5 w-32 rounded bg-slate-200" />
+                        <div className="h-3 w-40 rounded bg-slate-100" />
+                      </div>
+                    </div>
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="h-4 w-40 rounded bg-gray-200" />
+                  <td className={table.td}>
+                    <div className="h-5 w-20 rounded-md bg-slate-200" />
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="h-5 w-16 rounded-full bg-gray-200" />
+                  <td className={`${table.td} hidden md:table-cell`}>
+                    <div className="h-3.5 w-20 rounded bg-slate-200" />
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="h-4 w-24 rounded bg-gray-200" />
-                  </td>
-                  <td className="px-4 py-3" />
+                  <td className={table.td} />
                 </tr>
               ))
-            ) : users.length === 0 ? (
+            ) : filteredUsers.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-gray-400">
-                  Nenhum usuário encontrado.
+                <td colSpan={4} className="px-4 py-10 text-center text-sm text-slate-400">
+                  {users.length === 0 ? 'Nenhum usuário cadastrado.' : `Nenhum usuário encontrado para "${query}".`}
                 </td>
               </tr>
             ) : (
-              users.map((u) => {
-                const badge = ROLE_BADGES[u.role]
+              filteredUsers.map((u) => {
+                const role = ROLE_META[u.role]
                 const isSelf = u.id === currentUser?.id
                 return (
-                  <tr key={u.id} className="border-b border-gray-50 hover:bg-gray-50/50">
-                    <td className="px-4 py-3 font-medium text-gray-800">
-                      {u.name}
-                      {isSelf && (
-                        <span className="ml-2 text-xs text-gray-400">(você)</span>
-                      )}
+                  <tr key={u.id} className={table.row}>
+                    <td className={table.td}>
+                      <div className="flex items-center gap-3">
+                        <span aria-hidden="true">
+                          <Avatar name={u.name} size="sm" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-slate-800">
+                            {u.name}
+                            {isSelf && <span className="ml-1.5 text-xs font-normal text-slate-400">(você)</span>}
+                          </p>
+                          <p className="truncate text-xs text-slate-500">{u.email}</p>
+                        </div>
+                      </div>
                     </td>
-                    <td className="px-4 py-3 text-gray-600">{u.email}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${badge.className}`}
-                      >
-                        {badge.label}
+                    <td className={`${table.td} whitespace-nowrap`}>
+                      <span className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${role.badge}`}>
+                        {role.label}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-gray-500">{formatDate(u.createdAt)}</td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleGenerateLink(u.id, u.name)}
-                        disabled={creatingLink}
-                        className="mr-3 text-xs font-medium text-blue-600 hover:text-blue-800 disabled:opacity-50"
-                        aria-label={`Gerar link de redefinição de senha para ${u.name}`}
-                      >
-                        Redefinir senha
-                      </button>
-                      {!isSelf && (
+                    <td className={`${table.td} hidden whitespace-nowrap tabular-nums text-slate-500 md:table-cell`}>
+                      {formatDate(u.createdAt)}
+                    </td>
+                    <td className={`${table.td} whitespace-nowrap text-right`}>
+                      <div className="flex items-center justify-end gap-1">
                         <button
                           type="button"
-                          onClick={() => setUserToDelete(u)}
-                          className="text-xs text-red-500 hover:text-red-700 font-medium"
-                          aria-label={`Deletar ${u.name}`}
+                          onClick={() => handleGenerateLink(u.id, u.name)}
+                          disabled={creatingLink}
+                          className={`${button.link} rounded-md px-2 py-1 hover:bg-brand-50`}
+                          aria-label={`Gerar link de redefinição de senha para ${u.name}`}
                         >
-                          Deletar
+                          <Icon name="key" className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">Redefinir senha</span>
                         </button>
-                      )}
+                        {!isSelf && (
+                          <button
+                            type="button"
+                            onClick={() => setUserToDelete(u)}
+                            className={button.iconDanger}
+                            aria-label={`Excluir ${u.name}`}
+                          >
+                            <Icon name="trash" className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 )
@@ -300,11 +363,7 @@ export default function UsersPage() {
       </div>
 
       {generated && (
-        <ResetLinkModal
-          userName={generated.userName}
-          link={generated.link}
-          onClose={() => setGenerated(null)}
-        />
+        <ResetLinkModal userName={generated.userName} link={generated.link} onClose={() => setGenerated(null)} />
       )}
 
       {userToDelete && (
