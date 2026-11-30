@@ -1,5 +1,5 @@
 import { useState, useEffect, useId, useMemo } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import api from '../../lib/api'
 import type { ProjectSummary } from '../../hooks/useProjects'
@@ -11,6 +11,7 @@ import { Icon } from '../../components/ui/Icon'
 import { Avatar } from '../../components/ui/Avatar'
 import { button, field } from '../../components/ui/styles'
 import { toast } from '../../store/toastStore'
+import { useUserSearch, type DirectoryUser } from '../../hooks/useUserSearch'
 
 const ProjectSchema = z.object({
   name: z.string().trim().min(1, 'Nome é obrigatório'),
@@ -30,8 +31,8 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
   const formId = useId()
   const currentUser = useAuthStore((s) => s.user)
   const setActiveProjectId = useProjectStore((s) => s.setActiveProjectId)
-  // GET /api/users é exclusivo de ADMIN — outros papéis não podem escolher membros
-  const canPickMembers = currentUser?.role === 'ADMIN'
+  // GET /api/users/search é liberado para ADMIN e MANAGER
+  const canPickMembers = currentUser?.role === 'ADMIN' || currentUser?.role === 'MANAGER'
 
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -42,14 +43,22 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
   const [loading, setLoading] = useState(false)
 
   const {
-    data: availableUsers = [],
+    data: searchResults = [],
     isLoading: loadingUsers,
+    isFetching: searchingUsers,
     isError: usersError,
-  } = useQuery<ProjectMemberUser[]>({
-    queryKey: ['users', 'admin'],
-    queryFn: () => api.get<ProjectMemberUser[]>('/api/users').then((r) => r.data),
-    enabled: open && canPickMembers,
-  })
+  } = useUserSearch(memberQuery, open && canPickMembers)
+
+  // Nomes dos selecionados, para os chips continuarem visíveis quando a busca muda a lista
+  const [knownUsers, setKnownUsers] = useState<Record<string, DirectoryUser>>({})
+  useEffect(() => {
+    if (searchResults.length === 0) return
+    setKnownUsers((prev) => {
+      const next = { ...prev }
+      for (const u of searchResults) next[u.id] = u
+      return next
+    })
+  }, [searchResults])
 
   // Pré-popula campos no modo edição
   useEffect(() => {
@@ -57,6 +66,7 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
       setName(project.name)
       setDescription(project.description ?? '')
       setSelectedMemberIds(project.members?.map((m) => m.id) ?? [])
+      setKnownUsers(Object.fromEntries((project.members ?? []).map((m) => [m.id, m])))
     } else {
       setName('')
       setDescription('')
@@ -68,12 +78,10 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
   }, [project, open])
 
   // O criador entra no projeto automaticamente (backend), então não aparece na lista
-  const selectableUsers = useMemo(() => {
-    const q = memberQuery.trim().toLowerCase()
-    return availableUsers
-      .filter((u) => u.id !== currentUser?.id)
-      .filter((u) => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
-  }, [availableUsers, memberQuery, currentUser?.id])
+  const selectableUsers = useMemo(
+    () => searchResults.filter((u) => u.id !== currentUser?.id),
+    [searchResults, currentUser?.id]
+  )
 
   function toggleMember(userId: string) {
     setSelectedMemberIds((prev) =>
@@ -182,10 +190,32 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
 
           {!canPickMembers ? (
             <p className="rounded-lg border border-dashed border-slate-300 px-3 py-2.5 text-xs text-slate-500">
-              Você entra no projeto automaticamente. Apenas administradores podem escolher outros membros.
+              Você entra no projeto automaticamente. Apenas administradores e gerentes podem escolher outros membros.
             </p>
           ) : (
             <div className="overflow-hidden rounded-lg border border-slate-200">
+              {selectedCount > 0 && (
+                <ul className="flex flex-wrap gap-1.5 border-b border-slate-200 bg-slate-50/60 p-2" aria-label="Membros selecionados">
+                  {selectedMemberIds
+                    .filter((id) => id !== currentUser?.id)
+                    .map((id) => {
+                      const name = knownUsers[id]?.name ?? 'Usuário'
+                      return (
+                        <li key={id}>
+                          <button
+                            type="button"
+                            onClick={() => toggleMember(id)}
+                            className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-white py-0.5 pl-2 pr-1 text-xs font-medium text-brand-700 hover:border-rose-200 hover:text-rose-700"
+                            aria-label={`Remover ${name}`}
+                          >
+                            {name}
+                            <Icon name="close" className="h-3 w-3" />
+                          </button>
+                        </li>
+                      )
+                    })}
+                </ul>
+              )}
               <div className="relative border-b border-slate-200">
                 <Icon
                   name="search"
@@ -200,7 +230,7 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
                   className="w-full bg-white py-2 pl-8 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
                 />
               </div>
-              <ul className="max-h-48 divide-y divide-slate-100 overflow-y-auto">
+              <ul className={`max-h-48 divide-y divide-slate-100 overflow-y-auto transition-opacity ${searchingUsers ? 'opacity-60' : ''}`} aria-busy={searchingUsers}>
                 {loadingUsers ? (
                   <li className="px-3 py-3 text-xs text-slate-400">Carregando usuários…</li>
                 ) : usersError ? (
