@@ -94,10 +94,14 @@ O NexTask Manager é uma aplicação full-stack de gerenciamento de projetos em 
 - **Mecanismo:** sessões server-side armazenadas no Redis (Upstash)
 - **Cookie:** HttpOnly, Secure em produção, SameSite=Lax
 - **Senha:** bcrypt com 12 rounds de salt
-- **Dados da sessão:** `{ id, name, email, role }` — nenhum dado sensível na sessão
-- **Logout:** sempre destruir a sessão no servidor (`req.session.destroy()`)
+- **Dados da sessão:** `{ id, name, email, role }` + metadados de controle (`sessionVersion`, `createdAt`, `lastSeen`, hash do User-Agent, IP) — nenhum dado sensível na sessão
+- **Política de sessão:** ID regenerado no login; expiração por inatividade (`SESSION_IDLE_MINUTES`, padrão 30) e absoluta (`SESSION_ABSOLUTE_HOURS`, padrão 12); User-Agent divergente revoga a sessão
+- **Revalidação:** a cada request a sessão é conferida contra o banco (`role`, `sessionVersion`, `disabledAt`) — a role da sessão nunca é a fonte da verdade
+- **Logout:** sempre destruir a sessão no servidor (`req.session.destroy()`); `logout-all` incrementa `sessionVersion`
+- **Rate limit:** em registro, logout, recuperação e troca de senha (sobre Redis)
+- **Auditoria:** eventos de segurança gravados na tabela `AuditLog`
 
 ## Cache
 - **Frontend:** o TanStack Query gerencia todo o cache automaticamente
 - **Backend:** sem cache manual em memória — a classe MemoryCache do projeto original foi removida
-- **Redis:** usado apenas para sessões, não para cache de aplicação
+- **Redis:** usado para sessões e contadores de rate limit, não para cache de aplicação
