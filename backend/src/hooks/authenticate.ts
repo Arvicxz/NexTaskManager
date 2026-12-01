@@ -8,21 +8,26 @@ import { enforceSessionPolicy } from '../security/session-policy.js'
  * Assim a role guardada na sessão (24h) nunca é a fonte da verdade.
  */
 export async function refreshSessionUser(req: FastifyRequest): Promise<boolean> {
+  // Sem usuário na sessão: não autenticado
   const sessionUser = req.session.user
   if (!sessionUser) return false
 
+  // Busca os dados atuais do usuário no banco
   const current = await req.server.prisma.user.findUnique({
     where: { id: sessionUser.id },
     select: { name: true, email: true, role: true, sessionVersion: true, disabledAt: true },
   })
 
+  // Removido, desativado ou sessões revogadas: encerra a sessão
   if (!current || current.disabledAt || current.sessionVersion !== req.session.sessionVersion) {
     await req.session.destroy()
     return false
   }
 
+  // Aplica a política de sessão (tempo e impressão digital)
   if (!(await enforceSessionPolicy(req))) return false
 
+  // Sincroniza nome, email e role com o banco
   if (
     current.role !== sessionUser.role ||
     current.name !== sessionUser.name ||
@@ -44,6 +49,7 @@ export async function authenticate(req: FastifyRequest, reply: FastifyReply) {
   // Rota de health check também é pública
   if (req.routeOptions.url === '/health') return
 
+  // Sessão inválida → 401
   if (!(await refreshSessionUser(req))) {
     return reply.status(401).send({ message: 'Não autenticado' })
   }

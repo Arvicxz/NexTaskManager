@@ -1,24 +1,32 @@
+// Gera o Prisma Client para TypeScript
 generator client {
   provider = "prisma-client-js"
 }
 
+// Banco PostgreSQL (URL vinda das envs)
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
+// Papel global do usuário no sistema
 enum Role {
+  // Acesso total
   ADMIN
+  // Pode criar e gerir os próprios projetos
   MANAGER
+  // Usuário comum (padrão no cadastro)
   MEMBER
 }
 
+// Situação da sprint
 enum SprintStatus {
   PLANNED
   IN_PROGRESS
   DONE
 }
 
+// Colunas do quadro de tarefas
 enum TaskStatus {
   backlog
   todo
@@ -28,16 +36,19 @@ enum TaskStatus {
   done
 }
 
+// Prioridade da tarefa
 enum TaskPriority {
   low
   medium
   high
 }
 
+// Usuário do sistema
 model User {
   id        String   @id @default(uuid())
   name      String
   email     String   @unique
+  // Hash bcrypt da senha (nunca em claro)
   password  String
   role      Role     @default(MEMBER)
   // Incrementa para invalidar todas as sessões do usuário (troca de role, logout global)
@@ -49,6 +60,7 @@ model User {
   // Conta de emergência (break-glass): só definida direto no banco; a API não a altera/desativa/apaga
   isEmergency Boolean @default(false)
 
+  // Relações com projetos, tarefas, comentários, sprints e reset de senha
   ownedProjects Project[]       @relation("ProjectOwner")
   memberships   ProjectMember[]
   createdTasks  Task[]          @relation("TaskCreator")
@@ -63,9 +75,11 @@ model User {
 // Pedido de recuperação feito pelo usuário ("esqueci a senha"); um ADMIN o atende gerando um link
 model PasswordResetRequest {
   id        String   @id @default(uuid())
+  // Um pedido pendente por usuário
   userId    String   @unique
   createdAt DateTime @default(now())
 
+  // Apagado junto com o usuário
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
@@ -74,7 +88,9 @@ model PasswordResetToken {
   id        String    @id @default(uuid())
   userId    String
   tokenHash String    @unique
+  // Prazo de validade do token
   expiresAt DateTime
+  // Preenchido quando o token é usado (uso único)
   usedAt    DateTime?
   createdAt DateTime  @default(now())
 
@@ -83,14 +99,17 @@ model PasswordResetToken {
   @@index([userId])
 }
 
+// Projeto: agrupa tarefas, sprints e membros
 model Project {
   id          String   @id @default(uuid())
   name        String
   description String?
+  // Dono do projeto (quem o gere)
   ownerId     String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  // Dono, membros, tarefas e sprints do projeto
   owner   User            @relation("ProjectOwner", fields: [ownerId], references: [id])
   members ProjectMember[]
   tasks   Task[]
@@ -99,20 +118,24 @@ model Project {
   @@index([ownerId])
 }
 
+// Vínculo usuário ↔ projeto (membros)
 model ProjectMember {
   id        String   @id @default(uuid())
   projectId String
   userId    String
   joinedAt  DateTime @default(now())
 
+  // Removido se o projeto ou o usuário for apagado
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  // Um usuário entra só uma vez em cada projeto
   @@unique([projectId, userId])
   @@index([projectId])
   @@index([userId])
 }
 
+// Sprint: ciclo de trabalho de um projeto
 model Sprint {
   id        String       @id @default(uuid())
   name      String
@@ -120,9 +143,12 @@ model Sprint {
   endDate   DateTime?
   status    SprintStatus @default(PLANNED)
   createdAt DateTime     @default(now())
+  // Opcional por causa de sprints legadas sem projeto
   projectId String?
+  // Criador da sprint
   userId    String
 
+  // Apagada junto com o projeto
   project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
   creator User     @relation(fields: [userId], references: [id])
   tasks   Task[]
@@ -131,26 +157,32 @@ model Sprint {
   @@index([userId])
 }
 
+// Tarefa de um projeto
 model Task {
   id                String       @id @default(uuid())
   title             String
   description       String?
   status            TaskStatus   @default(backlog)
   priority          TaskPriority @default(medium)
+  // Responsável em texto livre
   responsible       String?
+  // Progresso em %
   progress          Int          @default(0)
   dueDate           DateTime?
+  // Flags de sprint da tarefa
   inSprint          Boolean      @default(false)
   completedInSprint Boolean      @default(false)
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
 
+  // Projeto, sprint, criador, responsável e último editor
   projectId        String
   sprintId         String?
   userId           String
   assignedToUserId String?
   updatedByUserId  String?
 
+  // Apagada junto com o projeto
   project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   sprint   Sprint?  @relation(fields: [sprintId], references: [id])
   creator  User     @relation("TaskCreator", fields: [userId], references: [id])
@@ -158,6 +190,7 @@ model Task {
   updater  User?    @relation("TaskUpdater", fields: [updatedByUserId], references: [id])
   comments Comment[]
 
+  // Índices para filtros comuns (projeto, sprint, status, prazo)
   @@index([projectId])
   @@index([sprintId])
   @@index([userId])
@@ -167,6 +200,7 @@ model Task {
   @@index([projectId, dueDate])
 }
 
+// Comentário em uma tarefa
 model Comment {
   id        String   @id @default(uuid())
   text      String
@@ -174,6 +208,7 @@ model Comment {
   taskId    String
   userId    String
 
+  // Apagado junto com a tarefa
   task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
   author User @relation(fields: [userId], references: [id])
 

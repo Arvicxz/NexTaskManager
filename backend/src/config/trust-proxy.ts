@@ -13,10 +13,14 @@
  */
 export function parseTrustProxy(raw: string | undefined): boolean | string[] {
   const v = raw?.trim()
+  // Vazio ou "false": não confia em proxy
   if (!v || v.toLowerCase() === 'false') return false
+  // "true": confia em qualquer proxy
   if (v.toLowerCase() === 'true') return true
+  // Número de hops não é aceito
   if (/^\d+$/.test(v)) {
     throw new Error('TRUST_PROXY numérico não é suportado: informe IPs/CIDRs dos proxies (ex.: 10.0.0.0/8)')
   }
+  // Lista de IPs/CIDRs confiáveis
   return v.split(',').map((s) => s.trim()).filter(Boolean)
 }

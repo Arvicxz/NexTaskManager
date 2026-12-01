@@ -8,6 +8,7 @@ import { z } from 'zod'
  * - bloqueia senhas comuns, sequências/repetições e senhas derivadas de nome/email;
  * - opcionalmente recusa senhas vazadas (Have I Been Pwned, k-anonymity).
  */
+// Limites de tamanho da senha
 export const PASSWORD_MIN_LENGTH = 8
 export const PASSWORD_MAX_BYTES = 72
 
@@ -24,20 +25,26 @@ const COMMON_BASES = new Set(
   ).split(' '),
 )
 
+// Troca de leetspeak para letras (ex.: "4" → "a")
 const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', $: 's', '!': 'i' }
 
 /** Variações normalizadas de uma senha para comparar com a lista de comuns. */
 function forms(pw: string): string[] {
+  // Minúsculas e sem acentos
   const lower = pw.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
   const trimmed = lower.replace(/^[^a-z]+|[^a-z]+$/g, '') // "senha2024!!" → "senha"
+  // Converte leetspeak e remove o que não for letra
   const unleet = (s: string) => s.replace(/[013457@$!]/g, (c) => LEET[c]).replace(/[^a-z]/g, '')
+  // Devolve todas as variações não vazias
   return [lower, trimmed, unleet(lower), unleet(trimmed)].filter(Boolean)
 }
 
+// Sequências de alfabeto, números e teclado
 const SEQUENCES = ['abcdefghijklmnopqrstuvwxyz', '01234567890', 'qwertyuiopasdfghjklzxcvbnm']
 
 /** Repetições e sequências que não valem como senha mesmo com 8+ caracteres. */
 function isTrivialPattern(pw: string): boolean {
+  // Poucos caracteres distintos = repetição
   const s = pw.toLowerCase()
   if (new Set(s).size <= 3) return true // aaaaaaaaaaaa, 121212121212
   // Contém um trecho longo (8+) de sequência/teclado, crescente ou decrescente, e quase nada além disso
@@ -55,17 +62,22 @@ function isTrivialPattern(pw: string): boolean {
   })
 }
 
+// Dados da conta usados para barrar senhas derivadas deles
 export type PasswordContext = { email?: string; name?: string }
 
 /** Regras locais (sem rede). Retorna a mensagem do primeiro problema ou null se aceitável. */
 export function passwordProblem(pw: string, ctx: PasswordContext = {}): string | null {
+  // Tamanho mínimo (em caracteres)
   if (Array.from(pw).length < PASSWORD_MIN_LENGTH) return `Senha deve ter no mínimo ${PASSWORD_MIN_LENGTH} caracteres`
+  // Tamanho máximo (em bytes, limite do bcrypt)
   if (Buffer.byteLength(pw, 'utf8') > PASSWORD_MAX_BYTES) return `Senha deve ter no máximo ${PASSWORD_MAX_BYTES} bytes`
+  // Padrões triviais e senhas comuns
   if (isTrivialPattern(pw)) return 'Senha muito previsível (sequência ou repetição)'
   if (forms(pw).some((f) => COMMON_BASES.has(f))) return 'Senha muito comum. Escolha uma frase mais única'
 
   // Derivada de dados da própria conta
   const lower = pw.toLowerCase()
+  // Partes do email e do nome com 4+ caracteres
   const tokens = [ctx.email?.split('@')[0], ...(ctx.name?.split(/\s+/) ?? [])]
     .map((t) => t?.toLowerCase().replace(/[^a-z0-9]/g, ''))
     .filter((t): t is string => !!t && t.length >= 4)
@@ -85,21 +97,25 @@ export function createHibpChecker(
 ): BreachChecker {
   const { timeoutMs = 2000, fetchImpl = fetch, onError } = opts
   return async (password) => {
+    // Hash SHA-1: só o prefixo vai para a API
     const sha1 = createHash('sha1').update(password).digest('hex').toUpperCase()
     const prefix = sha1.slice(0, 5)
     const suffix = sha1.slice(5)
     try {
+      // Consulta a faixa do prefixo (com padding anti-análise)
       const res = await fetchImpl(`https://api.pwnedpasswords.com/range/${prefix}`, {
         headers: { 'Add-Padding': 'true' },
         signal: AbortSignal.timeout(timeoutMs),
       })
       if (!res.ok) throw new Error(`HIBP ${res.status}`)
       const body = await res.text()
+      // Procura o sufixo do hash na resposta
       return body.split('\n').some((line) => {
         const [hash, count] = line.trim().split(':')
         return hash === suffix && Number(count) > 0 // entradas de padding têm contagem 0
       })
     } catch (e) {
+      // Fail-open: em erro, considera a senha não vazada
       onError?.(e)
       return false
     }

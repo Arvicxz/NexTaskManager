@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client'
 import { HttpError } from '../authorization/access.js'
 import { hashIdentity } from '../security/rate-limit.js'
 
+// Ações que geram registro de auditoria
 export type AuditAction =
   | 'LOGIN'
   | 'LOGOUT'
@@ -23,8 +24,10 @@ export type AuditAction =
   | 'PASSWORD_RESET'
   | 'PASSWORD_CHANGE'
 
+// Resultado da ação auditada
 export type AuditOutcome = 'SUCCESS' | 'FAILURE' | 'DENIED'
 
+// Dados de um evento de auditoria
 export type AuditEvent = {
   action: AuditAction
   outcome: AuditOutcome
@@ -38,14 +41,18 @@ export type AuditEvent = {
   metadata?: Record<string, unknown>
 }
 
+// Nomes de chave que nunca vão para o log
 const SENSITIVE_KEY = /pass(word)?|token|secret|cookie|authorization|hash|email/i
 
 /** Remove recursivamente chaves sensíveis: defesa em profundidade contra vazamento. */
 export function sanitizeMetadata(value: unknown, depth = 0): Prisma.InputJsonValue | undefined {
+  // Vazio ou profundo demais: descarta
   if (value === null || value === undefined || depth > 4) return undefined
+  // Array: limpa cada item
   if (Array.isArray(value)) {
     return value.map((v) => sanitizeMetadata(v, depth + 1) ?? null) as Prisma.InputJsonArray
   }
+  // Objeto: pula chaves sensíveis e limpa os valores
   if (typeof value === 'object') {
     const out: Record<string, Prisma.InputJsonValue> = {}
     for (const [k, v] of Object.entries(value)) {
@@ -55,7 +62,9 @@ export function sanitizeMetadata(value: unknown, depth = 0): Prisma.InputJsonVal
     }
     return out
   }
+  // Tipos primitivos passam direto
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return value
+  // Qualquer outro tipo é descartado
   return undefined
 }
 
@@ -64,6 +73,7 @@ export function sanitizeMetadata(value: unknown, depth = 0): Prisma.InputJsonVal
  * não pode derrubar a operação de negócio (é registrada como erro no log).
  */
 export async function audit(req: FastifyRequest, event: AuditEvent): Promise<void> {
+  // Monta o registro; ator padrão = usuário da sessão
   const session = req.session?.user
   const record = {
     action: event.action,
@@ -74,11 +84,15 @@ export async function audit(req: FastifyRequest, event: AuditEvent): Promise<voi
     projectId: event.projectId ?? null,
     requestId: String(req.id),
     ip: req.ip ?? null,
+    // Email nunca em claro: só o hash
     identityHash: event.email ? hashIdentity(event.email) : null,
   }
+  // Limpa dados sensíveis do metadata
   const metadata = sanitizeMetadata(event.metadata)
 
+  // Log estruturado
   req.log.info({ audit: { ...record, metadata } }, `audit ${event.action} ${event.outcome}`)
+  // Grava no banco; falha só vai para o log
   try {
     await req.server.prisma.auditLog.create({
       data: { ...record, ...(metadata !== undefined ? { metadata } : {}) },
@@ -98,10 +112,12 @@ export async function withAudit<T>(
   fn: () => Promise<T>,
 ): Promise<T> {
   try {
+    // Executa a operação e registra sucesso
     const result = await fn()
     await audit(req, { ...event, outcome: 'SUCCESS' })
     return result
   } catch (err) {
+    // 401/403/404 = negado; resto = falha
     const denied = err instanceof HttpError && [401, 403, 404].includes(err.statusCode)
     await audit(req, { ...event, outcome: denied ? 'DENIED' : 'FAILURE' })
     throw err

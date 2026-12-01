@@ -13,11 +13,13 @@ import { Prisma, PrismaClient } from '@prisma/client'
  * - 403: o usuário tem acesso ao projeto, mas não à operação pedida.
  */
 
+// Usuário da sessão (o mínimo para autorizar)
 export type SessionUser = {
   id: string
   role: 'ADMIN' | 'MANAGER' | 'MEMBER'
 }
 
+/** Erro HTTP com status, tratado pelo handler de erros. */
 export class HttpError extends Error {
   constructor(
     public statusCode: number,
@@ -28,9 +30,11 @@ export class HttpError extends Error {
   }
 }
 
+// Atalhos para os erros mais comuns
 export const notFound = (what: string) => new HttpError(404, `${what} não encontrado(a)`)
 export const forbidden = (msg = 'Sem permissão para esta operação') => new HttpError(403, msg)
 
+// Relação do usuário com um projeto
 export type ProjectAccess = {
   projectId: string
   isAdmin: boolean
@@ -51,6 +55,7 @@ export function projectReadWhere(user: SessionUser): Prisma.ProjectWhereInput {
   return { OR: [{ ownerId: user.id }, { members: { some: { userId: user.id } } }] }
 }
 
+/** Filtro dos projetos que o usuário pode gerir. */
 export function projectManageWhere(user: SessionUser): Prisma.ProjectWhereInput {
   if (user.role === 'ADMIN') return {}
   if (user.role === 'MANAGER') return { ownerId: user.id }
@@ -63,6 +68,7 @@ export async function getProjectAccess(
   user: SessionUser,
   projectId: string
 ): Promise<ProjectAccess> {
+  // Busca o projeto já filtrando pela permissão de leitura
   const project = await prisma.project.findFirst({
     where: { AND: [{ id: projectId }, projectReadWhere(user)] },
     select: {
@@ -73,6 +79,7 @@ export async function getProjectAccess(
   })
   if (!project) throw notFound('Projeto')
 
+  // Monta os papéis do usuário no projeto
   const access: ProjectAccess = {
     projectId: project.id,
     isAdmin: user.role === 'ADMIN',
@@ -80,6 +87,7 @@ export async function getProjectAccess(
     isMember: project.members.length > 0,
   }
 
+  // Sem nenhum vínculo: trata como inexistente
   if (!access.isAdmin && !access.isOwner && !access.isMember) throw notFound('Projeto')
   return access
 }
@@ -99,7 +107,9 @@ export async function requireProjectManager(
   user: SessionUser,
   projectId: string
 ) {
+  // Primeiro garante acesso de leitura
   const access = await getProjectAccess(prisma, user, projectId)
+  // Depois confere se pode gerir
   const canManage = await prisma.project.count({
     where: { AND: [{ id: projectId }, projectManageWhere(user)] },
   })
@@ -113,8 +123,10 @@ export async function requireTaskAccess(
   user: SessionUser,
   taskId: string
 ) {
+  // Busca a tarefa
   const task = await prisma.task.findUnique({ where: { id: taskId } })
   if (!task) throw notFound('Tarefa')
+  // Confere o acesso ao projeto da tarefa
   const access = await getProjectAccess(prisma, user, task.projectId).catch((e) => {
     // Sem acesso ao projeto → para o cliente, a tarefa não existe
     throw e instanceof HttpError && e.statusCode === 404 ? notFound('Tarefa') : e
@@ -129,6 +141,7 @@ export async function requireTaskDelete(
   taskId: string
 ) {
   const { task, access } = await requireTaskAccess(prisma, user, taskId)
+  // Regra: admin, dono do projeto ou criador
   const allowed = access.isAdmin || access.isOwner || task.userId === user.id
   if (!allowed) throw forbidden('Apenas o criador da tarefa ou o dono do projeto pode excluí-la')
   return { task, access }
@@ -141,6 +154,7 @@ export async function requireSprintAccess(
   sprintId: string,
   mode: 'read' | 'manage'
 ) {
+  // Busca a sprint
   const sprint = await prisma.sprint.findUnique({ where: { id: sprintId } })
   if (!sprint) throw notFound('Sprint')
 
@@ -150,7 +164,9 @@ export async function requireSprintAccess(
     throw notFound('Sprint')
   }
 
+  // Escolhe a checagem pelo modo (gerir ou ler)
   const check = mode === 'manage' ? requireProjectManager : requireProjectMember
+  // Sem acesso ao projeto: a sprint "não existe"
   await check(prisma, user, sprint.projectId).catch((e) => {
     throw e instanceof HttpError && e.statusCode === 404 ? notFound('Sprint') : e
   })
@@ -167,6 +183,7 @@ export async function assertTaskLinks(
   projectId: string,
   links: { sprintId?: string | null; assignedToUserId?: string | null }
 ) {
+  // Sprint informada precisa ser do mesmo projeto
   if (links.sprintId) {
     const sprint = await prisma.sprint.findUnique({
       where: { id: links.sprintId },
@@ -177,6 +194,7 @@ export async function assertTaskLinks(
     }
   }
 
+  // Responsável precisa ser membro ou dono do projeto
   if (links.assignedToUserId) {
     const [project, member] = await Promise.all([
       prisma.project.findUnique({ where: { id: projectId }, select: { ownerId: true } }),
@@ -202,11 +220,13 @@ async function toBoolean(check: () => Promise<unknown>): Promise<boolean> {
     await check()
     return true
   } catch (e) {
+    // Erros de permissão viram false; outros sobem
     if (e instanceof HttpError && (e.statusCode === 403 || e.statusCode === 404)) return false
     throw e
   }
 }
 
+// Versões booleanas de cada checagem
 export const canAccessProject = (prisma: PrismaClient, user: SessionUser, projectId: string) =>
   toBoolean(() => requireProjectMember(prisma, user, projectId))
 
@@ -231,8 +251,10 @@ export async function assertUsersExist(
   userIds: string[],
   message = 'Um ou mais membros informados não existem'
 ) {
+  // Remove ids repetidos
   const ids = Array.from(new Set(userIds))
   if (ids.length === 0) return
+  // Conta quantos existem e compara
   const found = await db.user.count({ where: { id: { in: ids } } })
   if (found !== ids.length) throw new HttpError(400, message)
 }
@@ -242,6 +264,7 @@ export async function assertUsersExist(
  * projectId diferente do real, a requisição é rejeitada (em vez de ser ignorada em silêncio).
  */
 export function assertSameProject(actualProjectId: string | null, bodyProjectId: unknown) {
+  // Campo ausente: nada a validar
   if (bodyProjectId === undefined) return
   if (bodyProjectId !== actualProjectId) {
     throw new HttpError(400, 'projectId não corresponde ao projeto do recurso')
