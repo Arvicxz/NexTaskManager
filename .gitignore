@@ -5,3 +5,6 @@ dist/
 .turbo/
 
 .env.test
+
+# Config local do MCP (contém token)
+.kiro/settings/mcp.json
