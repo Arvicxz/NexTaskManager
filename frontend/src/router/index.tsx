@@ -11,6 +11,7 @@ import UsersPage from '../features/users/UsersPage'
 import DashboardPage from '../features/dashboard/DashboardPage'
 import ReportsPage from '../features/reports/ReportsPage'
 
+// Tabela de rotas do app
 export const router = createBrowserRouter([
   // Rotas públicas
   { path: '/login', element: <LoginPage /> },
@@ -21,11 +22,13 @@ export const router = createBrowserRouter([
   // Rotas protegidas
   {
     path: '/',
+    // Exige login e usa o Layout com sidebar e topbar
     element: (
       <ProtectedRoute>
         <Layout />
       </ProtectedRoute>
     ),
+    // Páginas exibidas dentro do Layout
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'kanban', element: <KanbanPage /> },

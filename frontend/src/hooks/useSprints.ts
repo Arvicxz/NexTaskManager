@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '../lib/api'
 
+// Sprint como vem da API
 export interface Sprint {
   id: string
   name: string
@@ -11,6 +12,7 @@ export interface Sprint {
   createdAt: string
 }
 
+/** Lista as sprints de um projeto (só roda com projeto escolhido). */
 export function useSprints(projectId: string | null) {
   return useQuery<Sprint[]>({
     queryKey: ['sprints', projectId],
@@ -20,6 +22,7 @@ export function useSprints(projectId: string | null) {
   })
 }
 
+/** Cria uma sprint e recarrega a lista do projeto. */
 export function useCreateSprint() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -31,9 +34,11 @@ export function useCreateSprint() {
   })
 }
 
+/** Edita uma sprint (nome, status, datas) e recarrega a lista. */
 export function useUpdateSprint() {
   const queryClient = useQueryClient()
   return useMutation({
+    // projectId fica fora do corpo; só serve para invalidar o cache
     mutationFn: ({
       id,
       projectId,
@@ -52,6 +57,7 @@ export function useUpdateSprint() {
   })
 }
 
+/** Exclui uma sprint e recarrega a lista do projeto. */
 export function useDeleteSprint() {
   const queryClient = useQueryClient()
   return useMutation({

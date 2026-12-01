@@ -17,7 +17,9 @@ export function Layout() {
   const { pathname } = useLocation()
   const queryClient = useQueryClient()
   const clearUser = useAuthStore((s) => s.clearUser)
+  // Controla o modal de novo projeto
   const [modalOpen, setModalOpen] = useState(false)
+  // Controla o menu lateral no mobile
   const [menuOpen, setMenuOpen] = useState(false)
 
   // Fecha o drawer ao trocar de rota
@@ -31,6 +33,7 @@ export function Layout() {
     return () => window.removeEventListener('keydown', onKey)
   }, [menuOpen])
 
+  // Sai da conta: avisa o servidor, limpa o estado e vai para o login
   async function handleLogout() {
     try {
       await api.post('/api/auth/logout')
@@ -54,6 +57,7 @@ export function Layout() {
         />
       )}
 
+      {/* Menu lateral */}
       <Sidebar
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
@@ -61,6 +65,7 @@ export function Layout() {
         onLogout={handleLogout}
       />
 
+      {/* Coluna principal: barra do topo + página atual */}
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar onOpenMenu={() => setMenuOpen(true)} menuOpen={menuOpen} />
 
@@ -69,6 +74,7 @@ export function Layout() {
         </main>
       </div>
 
+      {/* Modal de novo projeto e avisos (toasts) */}
       <ProjectModal open={modalOpen} onClose={() => setModalOpen(false)} />
       <Toaster />
     </div>

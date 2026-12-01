@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 
+// Projeto da listagem, com total de tarefas e membros
 export interface ProjectSummary {
   id: string
   name: string
@@ -13,6 +14,7 @@ export interface ProjectSummary {
   }
 }
 
+/** Lista os projetos visíveis para o usuário logado. */
 export function useProjects() {
   return useQuery<ProjectSummary[]>({
     queryKey: ['projects'],

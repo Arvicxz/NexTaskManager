@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+// Props: conteúdo, classes extras e tag HTML usada
 interface CardProps {
   children: ReactNode
   className?: string
@@ -15,15 +16,18 @@ export function Card({ children, className = '', as: Tag = 'section' }: CardProp
   )
 }
 
+// Props: título, descrição e ação opcional à direita
 interface CardHeaderProps {
   title: string
   description?: string
   action?: ReactNode
 }
 
+/** Cabeçalho do card: título e descrição à esquerda, ação à direita. */
 export function CardHeader({ title, description, action }: CardHeaderProps) {
   return (
     <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+      {/* Título e descrição */}
       <div>
         <h2 className="text-sm font-bold text-slate-900">{title}</h2>
         {description && <p className="text-xs text-slate-500">{description}</p>}

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 
+// Membro do projeto com seu papel
 export interface ProjectMemberUser {
   id: string
   name: string
@@ -8,6 +9,7 @@ export interface ProjectMemberUser {
   role: string
 }
 
+// Resumo de sprint exibido no detalhe do projeto
 export interface SprintSummary {
   id: string
   name: string
@@ -16,6 +18,7 @@ export interface SprintSummary {
   endDate: string | null
 }
 
+// Projeto com contagens, carga por pessoa, membros e sprints
 export interface ProjectDetail {
   id: string
   name: string
@@ -38,6 +41,7 @@ export function useProject(id: string | null) {
     queryKey: ['project', id],
     queryFn: () => api.get<ProjectDetail>(`/api/projects/${id}`).then((r) => r.data),
     enabled: !!id,
+    // Atualiza ao voltar para a aba
     refetchOnWindowFocus: true,
   })
 }

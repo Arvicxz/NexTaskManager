@@ -6,12 +6,14 @@ import { useAuthStore } from '../../store/authStore'
 import { Icon, type IconName } from '../ui/Icon'
 import { Avatar } from '../ui/Avatar'
 
+// Nome em português de cada papel
 const ROLE_LABELS: Record<string, string> = {
   ADMIN: 'Administrador',
   MANAGER: 'Gerente',
   MEMBER: 'Membro',
 }
 
+// Props: estado do drawer e ações vindas do Layout
 interface SidebarProps {
   /** Aberta no mobile (drawer). No desktop fica sempre visível. */
   open: boolean
@@ -20,11 +22,14 @@ interface SidebarProps {
   onLogout: () => void
 }
 
+/** Menu lateral: marca, seletor de projeto, navegação e usuário. */
 export function Sidebar({ open, onClose, onCreateProject, onLogout }: SidebarProps) {
+// Projetos do usuário, projeto ativo e usuário logado
   const { data: projects, isLoading } = useProjects()
   const { activeProjectId, setActiveProjectId } = useProjectStore()
   const user = useAuthStore((s) => s.user)
 
+// Permissões: só admin vê Usuários; admin e gerente criam projeto
   const isAdmin = user?.role === 'ADMIN'
   const canCreateProject = isAdmin || user?.role === 'MANAGER'
 
@@ -36,6 +41,7 @@ export function Sidebar({ open, onClose, onCreateProject, onLogout }: SidebarPro
     }
   }, [projects, activeProjectId, setActiveProjectId])
 
+// Links do menu; "Usuários" só aparece para admin
   const navLinks: { to: string; label: string; icon: IconName }[] = [
     { to: '/', label: 'Visão Geral', icon: 'dashboard' },
     { to: '/kanban', label: 'Quadro Kanban', icon: 'kanban' },
@@ -60,6 +66,7 @@ export function Sidebar({ open, onClose, onCreateProject, onLogout }: SidebarPro
             <span className="text-[11px] font-medium text-slate-400">Scrum &amp; Kanban</span>
           </div>
         </div>
+{/* Fechar menu (só no mobile) */}
         <button
           type="button"
           onClick={onClose}
@@ -79,6 +86,7 @@ export function Sidebar({ open, onClose, onCreateProject, onLogout }: SidebarPro
           >
             Projeto
           </label>
+{/* Botão Novo projeto (admin e gerente) */}
           {canCreateProject && (
             <button
               type="button"
@@ -91,6 +99,7 @@ export function Sidebar({ open, onClose, onCreateProject, onLogout }: SidebarPro
           )}
         </div>
 
+{/* Carregando, seletor de projetos ou aviso de lista vazia */}
         {isLoading ? (
           <div className="h-9 animate-pulse rounded-lg bg-slate-100" />
         ) : projects && projects.length > 0 ? (
@@ -154,6 +163,7 @@ export function Sidebar({ open, onClose, onCreateProject, onLogout }: SidebarPro
                 {ROLE_LABELS[user.role] ?? user.role}
               </span>
             </div>
+{/* Botão sair */}
             <button
               type="button"
               onClick={onLogout}

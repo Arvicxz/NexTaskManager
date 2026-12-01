@@ -1,12 +1,16 @@
+/* Camadas do Tailwind: reset, componentes e utilitários */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Estilos base globais */
 @layer base {
+  /* Fundo, fonte e cor de texto padrão da página */
   body {
     @apply bg-slate-50 font-sans text-slate-800 antialiased;
   }
 
+  /* Cor do texto selecionado */
   ::selection {
     @apply bg-brand-100 text-brand-700;
   }
@@ -29,6 +33,7 @@
 
 /* ── Print styles para ReportsPage ── */
 @media print {
+  /* Esconde elementos marcados como não imprimíveis */
   .no-print {
     display: none !important;
   }

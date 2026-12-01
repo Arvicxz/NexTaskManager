@@ -1,8 +1,10 @@
+// Um dia em milissegundos
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Dias inteiros até o fim da sprint (negativo se já passou). null sem data de término. */
 export function daysRemaining(endDate: string | null, now = new Date()): number | null {
   if (!endDate) return null
+  // Arredonda para cima: qualquer fração conta como 1 dia
   return Math.ceil((new Date(endDate).getTime() - now.getTime()) / DAY_MS)
 }
 
@@ -13,6 +15,7 @@ export function describeDeadline(endDate: string | null, now = new Date()): stri
   if (days > 1) return `${days} dias restantes`
   if (days === 1) return '1 dia restante'
   if (days === 0) return 'Termina hoje'
+  // Dias negativos: sprint atrasada (singular/plural)
   const late = Math.abs(days)
   return `Atrasada ${late} ${late === 1 ? 'dia' : 'dias'}`
 }
@@ -26,6 +29,8 @@ export function elapsedFraction(
   if (!startDate || !endDate) return null
   const start = new Date(startDate).getTime()
   const end = new Date(endDate).getTime()
+  // Período inválido: fim antes ou igual ao início
   if (end <= start) return null
+  // Limita o resultado entre 0 e 1
   return Math.min(1, Math.max(0, (now.getTime() - start) / (end - start)))
 }

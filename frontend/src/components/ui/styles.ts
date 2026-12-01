@@ -3,9 +3,11 @@
  * Use estas constantes em vez de repetir as utilidades em cada tela.
  */
 
+// Base comum a todos os botões (layout, fonte e estado desabilitado)
 const buttonBase =
   'inline-flex items-center justify-center gap-1.5 rounded-lg text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60'
 
+// Variantes de botão
 export const button = {
   primary: `${buttonBase} bg-brand-600 px-4 py-2 text-white shadow-card hover:bg-brand-700`,
   secondary: `${buttonBase} border border-slate-200 bg-white px-4 py-2 text-slate-600 hover:bg-slate-50 hover:text-slate-800`,
@@ -24,6 +26,7 @@ export const button = {
   iconDanger: 'rounded-md p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600',
 }
 
+// Classes de formulário: rótulo, campo, erro e marca de opcional
 export const field = {
   label: 'mb-1 block text-xs font-semibold text-slate-700',
   input:

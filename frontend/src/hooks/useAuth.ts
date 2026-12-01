@@ -11,10 +11,12 @@ import type { User } from '@nextask/types'
  * - Sincroniza o resultado com o authStore (setUser / clearUser)
  */
 export function useAuth() {
+  // Lê as ações e o usuário atual do store global
   const setUser = useAuthStore((s) => s.setUser)
   const clearUser = useAuthStore((s) => s.clearUser)
   const user = useAuthStore((s) => s.user)
 
+  // Busca o usuário logado no servidor
   const query = useQuery<User>({
     queryKey: ['auth', 'me'],
     queryFn: async () => {
@@ -25,18 +27,21 @@ export function useAuth() {
     retry: false,
   })
 
+  // Sessão válida: salva o usuário no store
   useEffect(() => {
     if (query.data) {
       setUser(query.data)
     }
   }, [query.data, setUser])
 
+  // Sessão inválida: limpa o usuário do store
   useEffect(() => {
     if (query.error) {
       clearUser()
     }
   }, [query.error, clearUser])
 
+  // Usa o dado da query; se ainda não houver, cai no do store
   return {
     user: query.data ?? user,
     isLoading: query.isLoading,

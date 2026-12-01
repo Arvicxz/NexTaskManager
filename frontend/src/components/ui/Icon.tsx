@@ -3,6 +3,7 @@
  * Decorativos por padrão (aria-hidden) — o texto ao lado ou o aria-label
  * do botão que os contém é quem comunica a função.
  */
+// Mapa nome do ícone -> desenho SVG (atributo d do path)
 const PATHS = {
   logo: 'M4 6h16M4 12h10M4 18h6',
   dashboard:
@@ -41,14 +42,17 @@ const PATHS = {
   flag: 'M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2z',
 } as const
 
+// Nomes válidos de ícone (chaves de PATHS)
 export type IconName = keyof typeof PATHS
 
+// Props: nome do ícone, classes e espessura do traço
 interface IconProps {
   name: IconName
   className?: string
   strokeWidth?: number
 }
 
+/** Desenha o ícone pelo nome, usando a cor do texto (currentColor). */
 export function Icon({ name, className = 'h-4 w-4', strokeWidth = 2 }: IconProps) {
   return (
     <svg

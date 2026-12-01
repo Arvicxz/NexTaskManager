@@ -1,3 +1,4 @@
+/** Pega as iniciais dos dois primeiros nomes, em maiúsculas. */
 export function getInitials(name: string) {
   return name
     .trim()
@@ -8,12 +9,14 @@ export function getInitials(name: string) {
     .toUpperCase()
 }
 
+// Tamanhos disponíveis do avatar
 const SIZES = {
   xs: 'h-6 w-6 text-[10px]',
   sm: 'h-7 w-7 text-xs',
   md: 'h-9 w-9 text-sm',
 } as const
 
+// Props: nome da pessoa, tamanho e classes extras
 interface AvatarProps {
   name: string
   size?: keyof typeof SIZES
@@ -27,6 +30,7 @@ export function Avatar({ name, size = 'sm', className = '' }: AvatarProps) {
       title={name}
       className={`inline-flex shrink-0 items-center justify-center rounded-full border border-brand-100 bg-brand-50 font-semibold text-brand-700 ${SIZES[size]} ${className}`}
     >
+      {/* Iniciais visíveis; nome completo só para leitor de tela */}
       <span aria-hidden="true">{getInitials(name)}</span>
       <span className="sr-only">{name}</span>
     </span>

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import type { Task } from './useKanban'
 
+// Resposta paginada de GET /api/tasks
 interface ReportTasksResponse {
   tasks: Task[]
   total: number
@@ -21,6 +22,7 @@ export function useReportTasks(projectId: string | null) {
         .get<ReportTasksResponse>('/api/tasks', {
           params: { projectId, take: 500 },
         })
+        // Devolve só o array de tarefas
         .then((r) => r.data.tasks),
     enabled: !!projectId,
   })

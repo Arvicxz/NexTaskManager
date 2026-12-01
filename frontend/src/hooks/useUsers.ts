@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '../lib/api'
 
+// Usuário na tela de administração, com papel
 export interface AdminUser {
   id: string
   name: string
@@ -9,6 +10,7 @@ export interface AdminUser {
   createdAt: string
 }
 
+/** Lista todos os usuários (tela de admin). */
 export function useAdminUsers() {
   return useQuery<AdminUser[]>({
     queryKey: ['users', 'admin'],
@@ -16,6 +18,7 @@ export function useAdminUsers() {
   })
 }
 
+/** Exclui um usuário e recarrega a lista de admin. */
 export function useDeleteUser() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -26,17 +29,20 @@ export function useDeleteUser() {
   })
 }
 
+// Pedido de redefinição de senha feito por um usuário
 export interface ResetRequest {
   id: string
   createdAt: string
   user: { id: string; name: string; email: string }
 }
 
+// Link de redefinição gerado e sua validade
 export interface ResetLink {
   url: string
   expiresAt: string
 }
 
+/** Lista os pedidos de redefinição de senha pendentes. */
 export function useResetRequests() {
   return useQuery<ResetRequest[]>({
     queryKey: ['users', 'reset-requests'],
@@ -50,6 +56,7 @@ export function useCreateResetLink() {
   return useMutation({
     mutationFn: (userId: string) =>
       api.post<ResetLink>(`/api/users/${userId}/reset-link`).then((r) => r.data),
+    // Recarrega os pedidos (o atendido sai da lista)
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users', 'reset-requests'] })
     },
