@@ -4,20 +4,25 @@ import api from '../../lib/api'
 import { useProjectStore } from '../../store/projectStore'
 import { useAuthStore } from '../../store/authStore'
 
+// Props: id do projeto a excluir
 interface ProjectDeleteButtonProps {
   projectId: string
 }
 
+/** Botão de excluir projeto, com confirmação em linha. */
 export function ProjectDeleteButton({ projectId }: ProjectDeleteButtonProps) {
+  // Cache do React Query, projeto ativo e usuário logado
   const queryClient = useQueryClient()
   const { activeProjectId, setActiveProjectId } = useProjectStore()
   const user = useAuthStore((s) => s.user)
+  // Mostra a confirmação e o estado de carregamento
   const [confirming, setConfirming] = useState(false)
   const [loading, setLoading] = useState(false)
 
   // Só exibe para ADMIN e MANAGER
   if (!user || user.role === 'MEMBER') return null
 
+  // Exclui o projeto na API e atualiza a lista
   async function handleDelete() {
     try {
       setLoading(true)
@@ -35,6 +40,7 @@ export function ProjectDeleteButton({ projectId }: ProjectDeleteButtonProps) {
     }
   }
 
+  // Modo confirmação: pergunta antes de excluir
   if (confirming) {
     return (
       <div className="flex items-center gap-2">
@@ -56,6 +62,7 @@ export function ProjectDeleteButton({ projectId }: ProjectDeleteButtonProps) {
     )
   }
 
+  // Estado inicial: botão que abre a confirmação
   return (
     <button
       onClick={() => setConfirming(true)}

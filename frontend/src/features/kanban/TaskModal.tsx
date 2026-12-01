@@ -10,6 +10,7 @@ import { button, field } from '../../components/ui/styles'
 import { PRIORITY_META, STATUS_META, STATUS_ORDER } from '../../lib/taskMeta'
 import { toast } from '../../store/toastStore'
 
+// Validação do formulário: só o título é obrigatório
 const TaskSchema = z.object({
   title: z.string().min(1, 'Título é obrigatório'),
   description: z.string().optional(),
@@ -20,9 +21,11 @@ const TaskSchema = z.object({
   dueDate: z.string().optional(),
 })
 
+// Classes padrão de rótulo e campo
 const labelClass = field.label
 const fieldClass = field.input
 
+// Props do modal de tarefa
 interface TaskModalProps {
   open: boolean
   onClose: () => void
@@ -30,15 +33,21 @@ interface TaskModalProps {
   defaultSprintId?: string
 }
 
+/** Modal para criar ou editar uma tarefa (com comentários na edição). */
 export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalProps) {
+  // Com tarefa recebida, o modal está em modo edição
   const isEdit = !!task
+  // Id único para ligar o botão do rodapé ao form
   const formId = useId()
+  // Projeto ativo, seus membros e sprints
   const { activeProjectId } = useProjectStore()
   const { data: project } = useProject(activeProjectId)
   const { data: sprints } = useSprints(activeProjectId)
+  // Mutações de criar e atualizar tarefa
   const { mutate: createTask, isPending: creating } = useCreateTask()
   const { mutate: updateTask, isPending: updating } = useUpdateTask()
 
+  // Campos do formulário
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [priority, setPriority] = useState<TaskPriority>('medium')
@@ -46,6 +55,7 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
   const [assignedToUserId, setAssignedToUserId] = useState('')
   const [sprintId, setSprintId] = useState('')
   const [dueDate, setDueDate] = useState('')
+  // Mensagens de erro (validação e servidor)
   const [titleError, setTitleError] = useState('')
   const [serverError, setServerError] = useState('')
 
@@ -60,6 +70,7 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
       setSprintId(task.sprintId ?? '')
       setDueDate(task.dueDate ? task.dueDate.slice(0, 10) : '')
     } else {
+      // Criação: valores padrão, sprint sugerida pela página
       setTitle('')
       setDescription('')
       setPriority('medium')
@@ -68,16 +79,20 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
       setSprintId(defaultSprintId ?? '')
       setDueDate('')
     }
+    // Limpa erros ao abrir/trocar de tarefa
     setTitleError('')
     setServerError('')
   }, [task, open, defaultSprintId])
 
+  // Fechado ou sem projeto: não renderiza nada
   if (!open || !activeProjectId) return null
 
+  // Valida e envia o formulário (cria ou atualiza)
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setServerError('')
 
+    // Valida os campos com o schema
     const parsed = TaskSchema.safeParse({ title, description, priority, status, assignedToUserId, sprintId, dueDate })
     if (!parsed.success) {
       setTitleError(parsed.error.issues[0].message)
@@ -85,6 +100,7 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
     }
     setTitleError('')
 
+    // Monta o payload: campos vazios viram undefined, data vira ISO
     const payload = {
       title: parsed.data.title,
       description: parsed.data.description || undefined,
@@ -95,6 +111,7 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
       dueDate: parsed.data.dueDate ? new Date(parsed.data.dueDate).toISOString() : undefined,
     }
 
+    // Edição: atualiza a tarefa existente
     if (isEdit) {
       updateTask(
         { id: task.id, ...payload },
@@ -107,6 +124,7 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
         }
       )
     } else {
+      // Criação: cria a tarefa no projeto ativo
       createTask(
         { ...payload, projectId: activeProjectId! },
         {
@@ -120,6 +138,7 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
     }
   }
 
+  // Alguma mutação em andamento
   const isPending = creating || updating
 
   return (
@@ -131,6 +150,7 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
       busy={isPending}
       footer={
         <>
+          {/* Rodapé: cancelar e enviar o form */}
           <button type="button" onClick={onClose} disabled={isPending} className={button.ghost}>
             Cancelar
           </button>
@@ -141,6 +161,7 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
       }
     >
           <form id={formId} onSubmit={handleSubmit} noValidate className="space-y-4">
+            {/* Título (obrigatório) */}
             <div>
               <label htmlFor="task-title" className={labelClass}>
                 Título *
@@ -162,6 +183,7 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
               )}
             </div>
 
+            {/* Descrição */}
             <div>
               <label htmlFor="task-description" className={labelClass}>
                 Descrição <span className="font-normal text-slate-400">(opcional)</span>
@@ -175,6 +197,7 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
               />
             </div>
 
+            {/* Prioridade e status */}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="task-priority" className={labelClass}>
@@ -213,6 +236,7 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
               </div>
             </div>
 
+            {/* Responsável (membros do projeto) e sprint */}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="task-assignee" className={labelClass}>
@@ -253,6 +277,7 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
               </div>
             </div>
 
+            {/* Prazo */}
             <div>
               <label htmlFor="task-due" className={labelClass}>
                 Prazo <span className="font-normal text-slate-400">(opcional)</span>
@@ -266,6 +291,7 @@ export function TaskModal({ open, onClose, task, defaultSprintId }: TaskModalPro
               />
             </div>
 
+            {/* Erro vindo do servidor */}
             {serverError && (
               <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">
                 {serverError}

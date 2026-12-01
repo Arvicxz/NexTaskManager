@@ -13,35 +13,46 @@ import { button, field } from '../../components/ui/styles'
 import { toast } from '../../store/toastStore'
 import { useUserSearch, type DirectoryUser } from '../../hooks/useUserSearch'
 
+// Validação: nome obrigatório e membros como lista de UUIDs
 const ProjectSchema = z.object({
   name: z.string().trim().min(1, 'Nome é obrigatório'),
   description: z.string().optional(),
   memberIds: z.array(z.string().uuid()).default([]),
 })
 
+// Props do modal de projeto
 interface ProjectModalProps {
   open: boolean
   onClose: () => void
   project?: ProjectSummary & { members?: ProjectMemberUser[] } // modo edição
 }
 
+/** Modal para criar ou editar um projeto e escolher seus membros. */
 export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
+  // Cache do React Query
   const queryClient = useQueryClient()
+  // Com projeto recebido, o modal está em modo edição
   const isEdit = !!project
+  // Id único para ligar o botão do rodapé ao form
   const formId = useId()
+  // Usuário logado e ação de trocar o projeto ativo
   const currentUser = useAuthStore((s) => s.user)
   const setActiveProjectId = useProjectStore((s) => s.setActiveProjectId)
   // GET /api/users/search é liberado para ADMIN e MANAGER
   const canPickMembers = currentUser?.role === 'ADMIN' || currentUser?.role === 'MANAGER'
 
+  // Campos do formulário
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([])
+  // Texto da busca de membros
   const [memberQuery, setMemberQuery] = useState('')
+  // Erros e estado de envio
   const [nameError, setNameError] = useState('')
   const [serverError, setServerError] = useState('')
   const [loading, setLoading] = useState(false)
 
+  // Busca usuários (só com modal aberto e permissão)
   const {
     data: searchResults = [],
     isLoading: loadingUsers,
@@ -51,6 +62,7 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
 
   // Nomes dos selecionados, para os chips continuarem visíveis quando a busca muda a lista
   const [knownUsers, setKnownUsers] = useState<Record<string, DirectoryUser>>({})
+  // Guarda cada usuário que aparece na busca
   useEffect(() => {
     if (searchResults.length === 0) return
     setKnownUsers((prev) => {
@@ -68,10 +80,12 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
       setSelectedMemberIds(project.members?.map((m) => m.id) ?? [])
       setKnownUsers(Object.fromEntries((project.members ?? []).map((m) => [m.id, m])))
     } else {
+      // Criação: campos vazios
       setName('')
       setDescription('')
       setSelectedMemberIds([])
     }
+    // Limpa busca e erros ao abrir/trocar de projeto
     setMemberQuery('')
     setNameError('')
     setServerError('')
@@ -83,16 +97,19 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
     [searchResults, currentUser?.id]
   )
 
+  // Marca ou desmarca um membro
   function toggleMember(userId: string) {
     setSelectedMemberIds((prev) =>
       prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
     )
   }
 
+  // Valida e salva o projeto (cria ou atualiza)
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setServerError('')
 
+    // Valida os campos com o schema
     const parsed = ProjectSchema.safeParse({ name, description, memberIds: selectedMemberIds })
     if (!parsed.success) {
       setNameError(parsed.error.issues[0].message)
@@ -102,16 +119,19 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
 
     try {
       setLoading(true)
+      // Edição: PUT e recarrega o projeto
       if (isEdit) {
         await api.put(`/api/projects/${project.id}`, parsed.data)
         queryClient.invalidateQueries({ queryKey: ['project', project.id] })
         toast.success('Projeto atualizado')
       } else {
+        // Criação: POST do novo projeto
         const res = await api.post<{ id: string }>('/api/projects', parsed.data)
         // Abre o projeto recém-criado
         setActiveProjectId(res.data.id)
         toast.success(`${parsed.data.name} criado`)
       }
+      // Atualiza a lista de projetos e fecha
       queryClient.invalidateQueries({ queryKey: ['projects'] })
       onClose()
     } catch (err: any) {
@@ -121,6 +141,7 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
     }
   }
 
+  // Total de membros escolhidos, sem contar o próprio usuário
   const selectedCount = selectedMemberIds.filter((id) => id !== currentUser?.id).length
 
   return (
@@ -132,6 +153,7 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
       busy={loading}
       footer={
         <>
+          {/* Rodapé: cancelar e enviar o form */}
           <button type="button" onClick={onClose} disabled={loading} className={button.ghost}>
             Cancelar
           </button>
@@ -142,6 +164,7 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
       }
     >
       <form id={formId} onSubmit={handleSubmit} noValidate className="space-y-4">
+        {/* Nome (obrigatório) */}
         <div>
           <label htmlFor="proj-name" className={field.label}>
             Nome *
@@ -163,6 +186,7 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
           )}
         </div>
 
+        {/* Descrição */}
         <div>
           <label htmlFor="proj-desc" className={field.label}>
             Descrição <span className={field.optional}>(opcional)</span>
@@ -181,6 +205,7 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
         <fieldset>
           <div className="mb-1 flex items-center justify-between">
             <legend className={`${field.label} mb-0`}>Membros</legend>
+            {/* Contador de selecionados */}
             {canPickMembers && selectedCount > 0 && (
               <span className="text-xs font-medium text-brand-700">
                 {selectedCount} {selectedCount === 1 ? 'selecionado' : 'selecionados'}
@@ -188,17 +213,20 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
             )}
           </div>
 
+          {/* Sem permissão: só um aviso; com permissão: seletor */}
           {!canPickMembers ? (
             <p className="rounded-lg border border-dashed border-slate-300 px-3 py-2.5 text-xs text-slate-500">
               Você entra no projeto automaticamente. Apenas administradores e gerentes podem escolher outros membros.
             </p>
           ) : (
             <div className="overflow-hidden rounded-lg border border-slate-200">
+              {/* Chips dos membros selecionados (clique remove) */}
               {selectedCount > 0 && (
                 <ul className="flex flex-wrap gap-1.5 border-b border-slate-200 bg-slate-50/60 p-2" aria-label="Membros selecionados">
                   {selectedMemberIds
                     .filter((id) => id !== currentUser?.id)
                     .map((id) => {
+                      // Usa o nome conhecido ou um genérico
                       const name = knownUsers[id]?.name ?? 'Usuário'
                       return (
                         <li key={id}>
@@ -216,6 +244,7 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
                     })}
                 </ul>
               )}
+              {/* Campo de busca de usuários */}
               <div className="relative border-b border-slate-200">
                 <Icon
                   name="search"
@@ -230,6 +259,7 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
                   className="w-full bg-white py-2 pl-8 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
                 />
               </div>
+              {/* Resultados: carregando, erro, vazio ou lista com checkbox */}
               <ul className={`max-h-48 divide-y divide-slate-100 overflow-y-auto transition-opacity ${searchingUsers ? 'opacity-60' : ''}`} aria-busy={searchingUsers}>
                 {loadingUsers ? (
                   <li className="px-3 py-3 text-xs text-slate-400">Carregando usuários…</li>
@@ -243,6 +273,7 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
                   </li>
                 ) : (
                   selectableUsers.map((user) => {
+                    // Usuário já está selecionado?
                     const checked = selectedMemberIds.includes(user.id)
                     return (
                       <li key={user.id}>
@@ -260,6 +291,7 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
                           <span aria-hidden="true">
                             <Avatar name={user.name} size="xs" />
                           </span>
+                          {/* Nome e e-mail do usuário */}
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-medium text-slate-700">{user.name}</span>
                             <span className="block truncate text-xs text-slate-400">{user.email}</span>
@@ -274,6 +306,7 @@ export function ProjectModal({ open, onClose, project }: ProjectModalProps) {
           )}
         </fieldset>
 
+        {/* Erro vindo do servidor */}
         {serverError && (
           <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">
             {serverError}

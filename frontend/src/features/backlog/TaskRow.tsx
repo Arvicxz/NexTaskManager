@@ -7,6 +7,7 @@ import { button } from '../../components/ui/styles'
 import { PRIORITY_META, STATUS_META, formatShortDate, isOverdue } from '../../lib/taskMeta'
 import { toast } from '../../store/toastStore'
 
+// Props da linha de tarefa
 interface TaskRowProps {
   task: Task
   projectId: string | null
@@ -15,13 +16,17 @@ interface TaskRowProps {
 
 /** Linha de tarefa dentro de uma sprint ou do backlog. */
 export function TaskRow({ task, projectId, onEdit }: TaskRowProps) {
+  // Mostra a confirmação de exclusão
   const [confirming, setConfirming] = useState(false)
+  // Mutação de exclusão da tarefa
   const { mutate: deleteTask, isPending: deleting } = useDeleteBacklogTask(projectId)
 
+  // Prazo vencido, status e prioridade da tarefa
   const overdue = isOverdue(task)
   const status = STATUS_META[task.status]
   const priority = PRIORITY_META[task.priority]
 
+  // Exclui a tarefa e avisa o resultado
   function handleDelete() {
     deleteTask(task.id, {
       onSuccess: () => {
@@ -39,6 +44,7 @@ export function TaskRow({ task, projectId, onEdit }: TaskRowProps) {
         overdue ? 'shadow-[inset_2px_0_0_theme(colors.rose.400)]' : ''
       }`}
     >
+      {/* Bolinha com a cor do status */}
       <span
         className={`h-2 w-2 shrink-0 rounded-full ${status.dot}`}
         title={status.label}
@@ -54,6 +60,7 @@ export function TaskRow({ task, projectId, onEdit }: TaskRowProps) {
         >
           {task.title}
         </button>
+        {/* Status e selo de atrasada */}
         <p className="text-[11px] text-slate-400">
           <span className="sr-only">Status: </span>
           {status.label}
@@ -61,10 +68,12 @@ export function TaskRow({ task, projectId, onEdit }: TaskRowProps) {
         </p>
       </div>
 
+      {/* Selo de prioridade */}
       <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${priority.badge}`}>
         {priority.label}
       </span>
 
+      {/* Prazo (oculto no mobile) */}
       <span
         className={`hidden w-16 shrink-0 text-right text-xs tabular-nums sm:block ${
           overdue ? 'font-semibold text-rose-600' : 'text-slate-500'
@@ -73,6 +82,7 @@ export function TaskRow({ task, projectId, onEdit }: TaskRowProps) {
         {task.dueDate ? formatShortDate(task.dueDate) : '—'}
       </span>
 
+      {/* Responsável ou marcador vazio (oculto no mobile) */}
       <span className="hidden w-6 shrink-0 sm:block">
         {task.assignee ? (
           <Avatar name={task.assignee.name} size="xs" />
@@ -86,6 +96,7 @@ export function TaskRow({ task, projectId, onEdit }: TaskRowProps) {
       {/* Ações */}
       {confirming ? (
         <div className="flex shrink-0 items-center gap-1">
+          {/* Confirmação de exclusão */}
           <button
             type="button"
             onClick={() => setConfirming(false)}
@@ -104,6 +115,7 @@ export function TaskRow({ task, projectId, onEdit }: TaskRowProps) {
         </div>
       ) : (
         <div className="flex shrink-0 items-center transition-opacity lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
+          {/* Editar e excluir (aparecem no hover em telas grandes) */}
           <button
             type="button"
             onClick={() => onEdit(task)}

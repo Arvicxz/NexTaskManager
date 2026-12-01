@@ -11,18 +11,22 @@ import { StatusDistribution } from './StatusDistribution'
 import { WorkloadPanel } from './WorkloadPanel'
 import { AttentionPanel } from './AttentionPanel'
 
+/** Esqueleto exibido enquanto o dashboard carrega. */
 function DashboardSkeleton() {
   return (
     <div className="space-y-6 p-4 animate-pulse sm:p-6" aria-busy="true" aria-label="Carregando dashboard">
+      {/* 4 cartões de indicadores */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="h-32 rounded-xl border border-slate-200 bg-white" />
         ))}
       </div>
+      {/* Painel da sprint + distribuição */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="h-72 rounded-xl border border-slate-200 bg-white lg:col-span-8" />
         <div className="h-72 rounded-xl border border-slate-200 bg-white lg:col-span-4" />
       </div>
+      {/* Carga de trabalho + atenção */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="h-48 rounded-xl border border-slate-200 bg-white" />
         <div className="h-48 rounded-xl border border-slate-200 bg-white" />
@@ -31,16 +35,23 @@ function DashboardSkeleton() {
   )
 }
 
+/** Página de dashboard do projeto ativo. */
 export default function DashboardPage() {
+  // Projeto selecionado na barra lateral
   const { activeProjectId } = useProjectStore()
+  // Dados resumidos do projeto (contagens, atrasos, carga)
   const { data, isLoading } = useProject(activeProjectId)
+  // Sprints do projeto
   const { data: sprints } = useSprints(activeProjectId)
+  // Sprint em andamento (se houver)
   const activeSprint = sprints?.find((s) => s.status === 'IN_PROGRESS') ?? null
+  // Tarefas da sprint em andamento
   const { data: kanban, isLoading: loadingSprintTasks } = useKanban(
     activeProjectId,
     activeSprint?.id ?? null
   )
 
+  // Sem projeto selecionado: pede para escolher um
   if (!activeProjectId) {
     return (
       <EmptyState
@@ -51,8 +62,10 @@ export default function DashboardPage() {
     )
   }
 
+  // Carregando: mostra o esqueleto
   if (isLoading) return <DashboardSkeleton />
 
+  // Projeto não retornado pela API
   if (!data) {
     return (
       <EmptyState
@@ -63,20 +76,27 @@ export default function DashboardPage() {
     )
   }
 
+  // Contagem de tarefas por status
   const counts = data.taskCountsByStatus
+  // Total de tarefas do projeto
   const total = Object.values(counts).reduce((a, b) => a + b, 0)
+  // Tarefas concluídas e percentual
   const done = counts['done'] ?? 0
   const donePct = total === 0 ? 0 : Math.round((done / total) * 100)
+  // Soma das tarefas em status de fluxo (andamento, teste, revisão)
   const inFlow = IN_FLOW_STATUSES.reduce((sum, s) => sum + (counts[s] ?? 0), 0)
   const sprintTasks = kanban?.tasks ?? []
+  // Texto do prazo da sprint (ex.: "faltam 3 dias")
   const deadline = activeSprint ? describeDeadline(activeSprint.endDate) : null
 
   return (
     <div className="space-y-6 p-4 sm:p-6">
+      {/* Descrição do projeto, se houver */}
       {data.description && <p className="max-w-3xl text-sm text-slate-500">{data.description}</p>}
 
       {/* Indicadores */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {/* Progresso: concluídas / total com barra */}
         <StatCard
           label="Progresso do projeto"
           icon="bolt"
@@ -100,6 +120,7 @@ export default function DashboardPage() {
           }
         />
 
+        {/* Tarefas em fluxo */}
         <StatCard
           label="Em fluxo"
           icon="clock"
@@ -109,6 +130,7 @@ export default function DashboardPage() {
           footer={<p className="text-xs text-slate-400">Em andamento, testando ou em revisão</p>}
         />
 
+        {/* Tarefas atrasadas (destaque se houver alguma) */}
         <StatCard
           label="Atrasadas"
           icon="alert"
@@ -121,6 +143,7 @@ export default function DashboardPage() {
           footer={<p className="text-xs text-slate-400">Prazo vencido e ainda não concluídas</p>}
         />
 
+        {/* Sprint ativa: prazo; sem sprint: quantas estão planejadas */}
         <StatCard
           label="Sprint"
           icon="calendar"

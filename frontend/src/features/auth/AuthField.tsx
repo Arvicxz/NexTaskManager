@@ -2,9 +2,13 @@ import { useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import { Icon } from '../../components/ui/Icon'
 import { field } from '../../components/ui/styles'
 
+// Props do campo: herda atributos de <input>, exceto id e className
 interface AuthFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'className'> {
+  // Id do input (também usado para ligar rótulo, dica e erro)
   id: string
+  // Texto do rótulo
   label: string
+  // Mensagem de erro de validação
   error?: string
   /** Texto de apoio abaixo do campo (oculto quando há erro). */
   hint?: ReactNode
@@ -14,12 +18,16 @@ interface AuthFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id
 
 /** Campo de formulário com rótulo, dica e erro acessíveis. Senhas ganham botão de mostrar/ocultar. */
 export function AuthField({ id, label, error, hint, labelAction, type = 'text', ...inputProps }: AuthFieldProps) {
+  // Controla se a senha está visível
   const [visible, setVisible] = useState(false)
+  // Indica se o campo é de senha
   const isPassword = type === 'password'
+  // Liga o input ao erro (prioridade) ou à dica, para leitores de tela
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined
 
   return (
     <div>
+      {/* Rótulo + ação opcional à direita */}
       <div className="mb-1 flex items-center justify-between">
         <label htmlFor={id} className={`${field.label} mb-0`}>
           {label}
@@ -27,6 +35,7 @@ export function AuthField({ id, label, error, hint, labelAction, type = 'text', 
         {labelAction}
       </div>
 
+      {/* Input (senha visível vira texto) */}
       <div className="relative">
         <input
           id={id}
@@ -38,6 +47,7 @@ export function AuthField({ id, label, error, hint, labelAction, type = 'text', 
           }`}
           {...inputProps}
         />
+        {/* Botão mostrar/ocultar — só em campos de senha */}
         {isPassword && (
           <button
             type="button"
@@ -52,6 +62,7 @@ export function AuthField({ id, label, error, hint, labelAction, type = 'text', 
         )}
       </div>
 
+      {/* Mostra o erro; sem erro, mostra a dica (se houver) */}
       {error ? (
         <p id={`${id}-error`} className={field.error} role="alert">
           {error}

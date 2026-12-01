@@ -27,40 +27,54 @@ import { Icon } from '../../components/ui/Icon'
 import { PRIORITY_META, STATUS_META } from '../../lib/taskMeta'
 import { toast } from '../../store/toastStore'
 
+// Colunas do quadro, na ordem em que aparecem
 const COLUMNS: TaskStatus[] = ['todo', 'doing', 'testing', 'review', 'done']
 
+// Estilo comum dos campos de busca e filtro
 const inputClass =
   'rounded-lg border border-slate-200 bg-white py-1.5 text-sm text-slate-700 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20'
 
+// Props: callbacks para abrir o modal de criar ou editar tarefa
 interface KanbanBoardProps {
   onCreateTask: () => void
   onEditTask: (task: Task) => void
 }
 
+/** Quadro Kanban da sprint ativa, com busca, filtro e arrastar e soltar. */
 export function KanbanBoard({ onCreateTask, onEditTask }: KanbanBoardProps) {
+  // Projeto selecionado e usuário logado
   const { activeProjectId } = useProjectStore()
   const user = useAuthStore((s) => s.user)
+  // Regra: só ADMIN e MANAGER gerenciam sprints
   const canManage = user?.role === 'ADMIN' || user?.role === 'MANAGER'
 
+  // Tarefa sendo arrastada (mostrada no overlay)
   const [activeDragTask, setActiveDragTask] = useState<Task | null>(null)
+  // Texto da busca
   const [query, setQuery] = useState('')
+  // Filtro de prioridade
   const [priority, setPriority] = useState<TaskPriority | 'all'>('all')
+  // Mostra a confirmação de encerrar sprint
   const [confirmingClose, setConfirmingClose] = useState(false)
 
+  // Sprints do projeto e mutações de sprint/tarefa
   const { data: sprintsData, isLoading: loadingSprints } = useSprints(activeProjectId)
   const { mutate: createSprint, isPending: creatingSprint } = useCreateSprint()
   const { mutate: updateSprint, isPending: updatingSprint } = useUpdateSprint()
   const { mutate: updateTaskStatus } = useUpdateTaskStatus()
 
+  // Sprint em andamento e sprints planejadas
   const activeSprint = sprintsData?.find((s) => s.status === 'IN_PROGRESS') ?? null
   const plannedSprints = sprintsData?.filter((s) => s.status === 'PLANNED') ?? []
 
+  // Busca as tarefas da sprint ativa
   const { data: kanbanData, isLoading: loadingTasks } = useKanban(
     activeProjectId,
     activeSprint?.id ?? null
   )
   const tasks = useMemo(() => kanbanData?.tasks ?? [], [kanbanData])
 
+  // Aplica busca (título, descrição, responsável) e filtro de prioridade
   const visibleTasks = useMemo(() => {
     const q = query.trim().toLowerCase()
     return tasks.filter((t) => {
@@ -73,8 +87,10 @@ export function KanbanBoard({ onCreateTask, onEditTask }: KanbanBoardProps) {
     })
   }, [tasks, query, priority])
 
+  // Arraste só começa após mover 5px (evita conflito com clique)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
 
+  // Sem projeto selecionado: mostra aviso
   if (!activeProjectId) {
     return (
       <EmptyState
@@ -84,10 +100,12 @@ export function KanbanBoard({ onCreateTask, onEditTask }: KanbanBoardProps) {
     )
   }
 
+  // Aguarda carregar as sprints
   if (loadingSprints) return <LoadingSpinner />
 
   // Sem sprint ativa — oferece criar ou iniciar uma sprint
   if (!activeSprint) {
+    // Próxima sprint planejada que pode ser iniciada
     const nextPlanned = plannedSprints[0]
     return (
       <EmptyState
@@ -101,6 +119,7 @@ export function KanbanBoard({ onCreateTask, onEditTask }: KanbanBoardProps) {
         action={
           canManage && (
             <div className="flex flex-wrap justify-center gap-2">
+              {/* Cria uma nova sprint com nome numerado */}
               <button
                 type="button"
                 onClick={() =>
@@ -114,6 +133,7 @@ export function KanbanBoard({ onCreateTask, onEditTask }: KanbanBoardProps) {
               >
                 {creatingSprint ? 'Criando…' : 'Nova sprint'}
               </button>
+              {/* Inicia a próxima sprint planejada, se houver */}
               {nextPlanned && (
                 <button
                   type="button"
@@ -139,14 +159,18 @@ export function KanbanBoard({ onCreateTask, onEditTask }: KanbanBoardProps) {
     )
   }
 
+  // Daqui em diante a sprint ativa existe
   const sprintId = activeSprint.id
 
+  // Início do arraste: guarda a tarefa para o overlay
   function handleDragStart(event: DragStartEvent) {
     setActiveDragTask(tasks.find((t) => t.id === event.active.id) ?? null)
   }
 
+  // Fim do arraste: move a tarefa para a coluna de destino
   function handleDragEnd({ active, over }: DragEndEvent) {
     setActiveDragTask(null)
+    // Soltou fora de qualquer coluna: não faz nada
     if (!over) return
 
     // O alvo pode ser a coluna (área vazia) ou outro card — nesse caso, a coluna dele
@@ -155,8 +179,10 @@ export function KanbanBoard({ onCreateTask, onEditTask }: KanbanBoardProps) {
       ? (overId as TaskStatus)
       : tasks.find((t) => t.id === overId)?.status
     const task = tasks.find((t) => t.id === active.id)
+    // Ignora se não achou a tarefa ou se ficou na mesma coluna
     if (!task || !targetStatus || task.status === targetStatus) return
 
+    // Salva o novo status e avisa o resultado
     updateTaskStatus(
       { id: task.id, status: targetStatus, projectId: activeProjectId!, sprintId },
       {
@@ -167,6 +193,7 @@ export function KanbanBoard({ onCreateTask, onEditTask }: KanbanBoardProps) {
     )
   }
 
+  // Encerra a sprint ativa (status DONE)
   function handleCloseSprint() {
     updateSprint(
       { id: sprintId, projectId: activeProjectId!, status: 'DONE' },
@@ -178,12 +205,14 @@ export function KanbanBoard({ onCreateTask, onEditTask }: KanbanBoardProps) {
     )
   }
 
+  // Indica se há busca ou filtro aplicado
   const filterActive = query.trim() !== '' || priority !== 'all'
 
   return (
     <div className="space-y-4 p-4 sm:p-6">
       {/* Barra de ferramentas */}
       <div className="flex flex-wrap items-center gap-2.5">
+        {/* Campo de busca */}
         <div className="relative min-w-48 flex-1 sm:max-w-xs">
           <Icon
             name="search"
@@ -202,6 +231,7 @@ export function KanbanBoard({ onCreateTask, onEditTask }: KanbanBoardProps) {
           />
         </div>
 
+        {/* Filtro de prioridade */}
         <label htmlFor="kanban-priority" className="sr-only">
           Filtrar por prioridade
         </label>
@@ -219,6 +249,7 @@ export function KanbanBoard({ onCreateTask, onEditTask }: KanbanBoardProps) {
           ))}
         </select>
 
+        {/* Limpar filtros: só aparece com filtro ativo */}
         {filterActive && (
           <button
             type="button"
@@ -232,7 +263,9 @@ export function KanbanBoard({ onCreateTask, onEditTask }: KanbanBoardProps) {
           </button>
         )}
 
+        {/* Ações à direita */}
         <div className="ml-auto flex items-center gap-2">
+          {/* Encerrar sprint (gestores), com confirmação */}
           {canManage &&
             (confirmingClose ? (
               <div className="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 py-1 pl-3 pr-1 text-xs">
@@ -262,6 +295,7 @@ export function KanbanBoard({ onCreateTask, onEditTask }: KanbanBoardProps) {
                 Encerrar sprint
               </button>
             ))}
+          {/* Abre o modal de nova tarefa */}
           <button
             type="button"
             onClick={onCreateTask}
@@ -276,6 +310,7 @@ export function KanbanBoard({ onCreateTask, onEditTask }: KanbanBoardProps) {
       {/* Quadro */}
       {loadingTasks ? (
         <div className="grid auto-cols-[minmax(16rem,1fr)] grid-flow-col gap-4 overflow-hidden" aria-busy="true">
+          {/* Esqueleto das colunas enquanto carrega */}
           {COLUMNS.map((c) => (
             <div key={c} className="h-72 animate-pulse rounded-xl border border-slate-200 bg-slate-100/70" />
           ))}
@@ -288,6 +323,7 @@ export function KanbanBoard({ onCreateTask, onEditTask }: KanbanBoardProps) {
           onDragEnd={handleDragEnd}
           onDragCancel={() => setActiveDragTask(null)}
         >
+          {/* Uma coluna por status */}
           <div className="grid auto-cols-[minmax(16rem,1fr)] grid-flow-col items-start gap-4 overflow-x-auto pb-2">
             {COLUMNS.map((status) => (
               <KanbanColumn
@@ -302,6 +338,7 @@ export function KanbanBoard({ onCreateTask, onEditTask }: KanbanBoardProps) {
             ))}
           </div>
 
+          {/* Cópia do card que segue o cursor durante o arraste */}
           <DragOverlay dropAnimation={null}>
             {activeDragTask && <TaskCardView task={activeDragTask} overlay />}
           </DragOverlay>

@@ -8,6 +8,7 @@ import { Avatar } from '../../components/ui/Avatar'
 import { PRIORITY_META, formatShortDate, isOverdue } from '../../lib/taskMeta'
 import { toast } from '../../store/toastStore'
 
+// Props do card visual
 interface TaskCardViewProps {
   task: Task
   /** Ações ficam ocultas na cópia que acompanha o cursor durante o arraste. */
@@ -19,8 +20,11 @@ interface TaskCardViewProps {
 
 /** Aparência do card. Não sabe nada de drag & drop. */
 export function TaskCardView({ task, overlay, onEdit, onDelete, deleting }: TaskCardViewProps) {
+  // Mostra a confirmação de exclusão no rodapé
   const [confirming, setConfirming] = useState(false)
+  // Tarefa com prazo vencido
   const overdue = isOverdue(task)
+  // Rótulo e cor da prioridade
   const priority = PRIORITY_META[task.priority]
 
   return (
@@ -35,12 +39,14 @@ export function TaskCardView({ task, overlay, onEdit, onDelete, deleting }: Task
           <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${priority.badge}`}>
             {priority.label}
           </span>
+          {/* Selo de atrasada */}
           {overdue && (
             <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
               Atrasada
             </span>
           )}
         </div>
+        {/* Editar/excluir: ocultos no overlay e durante a confirmação */}
         {!overlay && !confirming && (
           <div className="flex items-center gap-0.5 transition-opacity lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
             <button
@@ -73,6 +79,7 @@ export function TaskCardView({ task, overlay, onEdit, onDelete, deleting }: Task
           </button>
         )}
       </h4>
+      {/* Descrição resumida em até 2 linhas */}
       {task.description && (
         <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">{task.description}</p>
       )}
@@ -101,6 +108,7 @@ export function TaskCardView({ task, overlay, onEdit, onDelete, deleting }: Task
         </div>
       ) : (
         <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5">
+          {/* Prazo (vermelho se atrasada) */}
           {task.dueDate ? (
             <span
               className={`inline-flex items-center gap-1 text-[11px] font-medium ${
@@ -114,6 +122,7 @@ export function TaskCardView({ task, overlay, onEdit, onDelete, deleting }: Task
           ) : (
             <span className="text-[11px] text-slate-400">Sem prazo</span>
           )}
+          {/* Avatar do responsável ou marcador vazio */}
           {task.assignee ? (
             <Avatar name={task.assignee.name} size="xs" />
           ) : (
@@ -130,6 +139,7 @@ export function TaskCardView({ task, overlay, onEdit, onDelete, deleting }: Task
   )
 }
 
+// Props do card arrastável
 interface SortableTaskCardProps {
   task: Task
   projectId: string
@@ -139,9 +149,12 @@ interface SortableTaskCardProps {
 
 /** Card arrastável. O drag começa após 5px de movimento, então cliques nos botões funcionam. */
 export function SortableTaskCard({ task, projectId, sprintId, onEdit }: SortableTaskCardProps) {
+  // Mutação de exclusão da tarefa
   const { mutate: deleteTask, isPending: deleting } = useDeleteTask()
+  // Liga o card ao dnd-kit (eventos, posição e estado de arraste)
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id })
 
+  // Exclui a tarefa e avisa o resultado
   function handleDelete() {
     deleteTask(
       { id: task.id, projectId, sprintId },
@@ -160,6 +173,7 @@ export function SortableTaskCard({ task, projectId, sprintId, onEdit }: Sortable
       className={`cursor-grab select-none active:cursor-grabbing ${isDragging ? 'opacity-40' : ''}`}
       {...listeners}
     >
+      {/* Card original fica translúcido enquanto é arrastado */}
       <TaskCardView task={task} onEdit={onEdit} onDelete={handleDelete} deleting={deleting} />
     </div>
   )
