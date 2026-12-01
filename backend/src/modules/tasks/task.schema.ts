@@ -1,9 +1,11 @@
 import { z } from 'zod'
 import { pageField, takeField, MAX_TASK_TAKE } from '../../common/pagination.js'
 
+// Valores aceitos para status e prioridade da tarefa
 const TaskStatusEnum = z.enum(['backlog', 'todo', 'doing', 'testing', 'review', 'done'])
 const TaskPriorityEnum = z.enum(['low', 'medium', 'high'])
 
+// Criação: título e projeto obrigatórios; demais campos opcionais
 export const CreateTaskSchema = z.object({
   title: z.string().min(1, 'Título é obrigatório'),
   projectId: z.string().uuid('projectId deve ser um UUID válido'),
@@ -28,6 +30,7 @@ export const ListTasksQuerySchema = z.object({
   take: takeField(MAX_TASK_TAKE, 50),
 })
 
+// Tipos TypeScript gerados a partir dos schemas
 export type CreateTaskInput = z.infer<typeof CreateTaskSchema>
 export type UpdateTaskInput = z.infer<typeof UpdateTaskSchema>
 export type TaskStatus = z.infer<typeof TaskStatusEnum>

@@ -1,3 +1,4 @@
+// Dependências: Fastify, plugins, config, segurança e rotas dos módulos
 import Fastify from 'fastify'
 import { randomUUID } from 'node:crypto'
 import corsPlugin from './plugins/cors.js'
@@ -23,30 +24,35 @@ import { commentRoutes } from './modules/comments/comment.routes.js'
  * Usada pelo server.ts (produção/dev) e pelos testes de integração.
  */
 export async function buildApp(opts: { logger?: boolean; trustProxy?: boolean | string[]; mailer?: Mailer; breachChecker?: BreachChecker } = {}) {
+  // Cria a instância do Fastify com logger, proxy confiável e ID de requisição
   const fastify = Fastify({
     logger: opts.logger ?? true,
     // req.ip (usado no rate limiting) só considera X-Forwarded-For de proxies confiáveis
     trustProxy: opts.trustProxy ?? parseTrustProxy(env.TRUST_PROXY),
     // ID de correlação: aceita x-request-id do proxy só se for seguro (evita log injection)
     requestIdHeader: false,
+    // Reaproveita o x-request-id recebido se for válido; senão gera um UUID
     genReqId: (req) => {
       const incoming = req.headers['x-request-id']
       return typeof incoming === 'string' && /^[\w-]{8,64}$/.test(incoming) ? incoming : randomUUID()
     },
   })
 
+  // Devolve o ID da requisição no header da resposta
   fastify.addHook('onSend', async (req, reply) => {
     reply.header('x-request-id', req.id)
   })
 
   // Produção: HTTPS obrigatório (TLS termina no proxy confiável; ver TRUST_PROXY) + HSTS
   if (env.NODE_ENV === 'production') {
+    // Bloqueia HTTP puro (exceto /health) com 426
     fastify.addHook('onRequest', async (req, reply) => {
       if (req.url === '/health') return // health check do orquestrador costuma ser http interno
       if (req.protocol !== 'https') {
         return reply.status(426).send({ message: 'HTTPS obrigatório' })
       }
     })
+    // Envia HSTS para o navegador usar sempre HTTPS
     fastify.addHook('onSend', async (_req, reply) => {
       reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains')
     })
@@ -54,9 +60,11 @@ export async function buildApp(opts: { logger?: boolean; trustProxy?: boolean | 
 
   // Erros de autorização/negócio (HttpError) viram resposta HTTP com o status correto
   fastify.setErrorHandler((err, req, reply) => {
+    // HttpError: usa o status e a mensagem definidos no erro
     if (err instanceof HttpError) {
       return reply.status(err.statusCode).send({ message: err.message })
     }
+    // Demais erros: loga e esconde detalhes quando for erro 5xx
     req.log.error(err)
     const status = (err as { statusCode?: number }).statusCode ?? 500
     return reply
@@ -86,9 +94,11 @@ export async function buildApp(opts: { logger?: boolean; trustProxy?: boolean | 
 
   // Hook global de autenticação — protege todas as rotas exceto /api/auth/* e /health
   fastify.addHook('onRequest', authenticate)
+// Rota pública de health check
 
   fastify.get('/health', async () => ({ status: 'ok' }))
 
+  // Rotas dos módulos, cada uma com seu prefixo
   await fastify.register(authRoutes, { prefix: '/api/auth' })
   await fastify.register(projectRoutes, { prefix: '/api/projects' })
   await fastify.register(userRoutes, { prefix: '/api/users' })

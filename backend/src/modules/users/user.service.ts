@@ -2,8 +2,8 @@ import { PrismaClient } from '@prisma/client'
 
 /**
  * Retorna todos os usuários sem expor o hash da senha.
- * Usado pelo frontend para popular o multi-select de membros no ProjectModal
- * e pela UsersPage de administração.
+ * Usado pela UsersPage de administração (só ADMIN). A escolha de membros
+ * de projeto usa searchUsers (GET /api/users/search).
  */
 export async function getAllUsers(prisma: PrismaClient, p: { skip: number; take: number }) {
   return prisma.user.findMany({
@@ -21,7 +21,9 @@ export async function getAllUsers(prisma: PrismaClient, p: { skip: number; take:
   })
 }
 
+/** Exclui um usuário; 404 se não existir. */
 export async function deleteUser(prisma: PrismaClient, id: string) {
+  // Garante que o usuário existe
   const user = await prisma.user.findUnique({ where: { id } })
   if (!user) {
     throw Object.assign(new Error('Usuário não encontrado'), { statusCode: 404 })
@@ -31,6 +33,7 @@ export async function deleteUser(prisma: PrismaClient, id: string) {
 
 /** Pedidos de recuperação de senha pendentes, do mais antigo ao mais novo. */
 export async function listResetRequests(prisma: PrismaClient, p: { skip: number; take: number }) {
+  // Busca os pedidos com dados básicos do usuário
   const rows = await prisma.passwordResetRequest.findMany({
     ...p,
     orderBy: { createdAt: 'asc' },
@@ -45,11 +48,14 @@ export async function listResetRequests(prisma: PrismaClient, p: { skip: number;
  * e omite contas desativadas e a conta de emergência, que não devem virar membros.
  */
 export async function searchUsers(prisma: PrismaClient, p: { q?: string; take: number }) {
+  // Limpa espaços do termo de busca
   const q = p.q?.trim()
   return prisma.user.findMany({
+    // Só contas ativas e que não são de emergência
     where: {
       disabledAt: null,
       isEmergency: false,
+      // Se houver termo: filtra por nome ou email (sem diferenciar maiúsculas)
       ...(q
         ? {
             OR: [

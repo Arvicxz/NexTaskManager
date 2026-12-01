@@ -2,6 +2,7 @@ import bcrypt from 'bcrypt'
 import { PrismaClient } from '@prisma/client'
 import { RegisterBody, LoginBody } from './auth.schema.js'
 
+// Custo do bcrypt (quanto maior, mais lento para quebrar)
 const BCRYPT_ROUNDS = 12
 
 /**
@@ -14,6 +15,7 @@ export async function registerUser(
   prisma: PrismaClient,
   data: RegisterBody
 ): Promise<{ id: string; name: string; email: string; role: string }> {
+  // Regra: email deve ser único
   const existing = await prisma.user.findUnique({
     where: { email: data.email },
   })
@@ -24,8 +26,10 @@ export async function registerUser(
     throw err
   }
 
+  // Guarda só o hash da senha
   const hashedPassword = await bcrypt.hash(data.password, BCRYPT_ROUNDS)
 
+  // Cria o usuário e retorna só campos públicos
   const user = await prisma.user.create({
     data: {
       name: data.name,
@@ -53,6 +57,7 @@ export async function loginUser(
   prisma: PrismaClient,
   data: LoginBody
 ): Promise<{ id: string; name: string; email: string; role: string; sessionVersion: number } | null> {
+  // Busca o usuário pelo email
   const user = await prisma.user.findUnique({
     where: { email: data.email },
   })
@@ -60,9 +65,11 @@ export async function loginUser(
   // Conta desativada: mesma resposta de credenciais inválidas (não revela o estado)
   if (!user || user.disabledAt) return null
 
+  // Compara a senha digitada com o hash salvo
   const passwordMatch = await bcrypt.compare(data.password, user.password)
   if (!passwordMatch) return null
 
+  // Retorna os dados da sessão (sem a senha)
   return {
     id: user.id,
     name: user.name,
@@ -78,6 +85,7 @@ export async function loginUser(
  * Chamar também ao alterar a role de um usuário.
  */
 export async function revokeUserSessions(prisma: PrismaClient, userId: string) {
+  // Incrementa a versão: sessões antigas ficam inválidas
   await prisma.user.update({
     where: { id: userId },
     data: { sessionVersion: { increment: 1 } },
@@ -94,8 +102,10 @@ export async function changeUserPassword(
   currentPassword: string,
   newPassword: string
 ): Promise<{ sessionVersion: number } | null> {
+  // Confere a senha atual
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { password: true } })
   if (!user || !(await bcrypt.compare(currentPassword, user.password))) return null
+  // Grava o hash da nova senha e incrementa a versão da sessão
   const hashed = await bcrypt.hash(newPassword, BCRYPT_ROUNDS)
   return prisma.user.update({
     where: { id: userId },

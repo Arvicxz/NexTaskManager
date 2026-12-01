@@ -6,6 +6,7 @@ import {
   deleteTaskHandler,
 } from './task.controller.js'
 
+/** Registra as rotas CRUD de /api/tasks. */
 export async function taskRoutes(fastify: FastifyInstance) {
   fastify.get('/', listTasks)
   fastify.post('/', createTaskHandler)

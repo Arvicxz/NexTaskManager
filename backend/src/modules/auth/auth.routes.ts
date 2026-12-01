@@ -7,6 +7,7 @@ import { register, login, logout, logoutAll, changePasswordHandler, me, forgotPa
  */
 import { limitBy, limits } from '../../security/rate-limit.js'
 
+/** Registra as rotas /api/auth/* (algumas com rate limit). */
 export async function authRoutes(fastify: FastifyInstance) {
   // Registro de novo usuário
   fastify.post('/register', { preHandler: limitBy(limits.registerIp) }, register)

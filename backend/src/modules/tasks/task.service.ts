@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client'
 import { CreateTaskInput, UpdateTaskInput } from './task.schema.js'
 
+/** Filtros aceitos na listagem de tarefas. */
 interface GetTasksFilters {
   projectId: string
   sprintId?: string
@@ -9,16 +10,20 @@ interface GetTasksFilters {
   take?: number
 }
 
+/** Lista tarefas com filtros e paginação; retorna também o total. */
 export async function getTasks(prisma: PrismaClient, filters: GetTasksFilters) {
+  // Padrões: página 1 e 50 itens; calcula quantos pular
   const { projectId, sprintId, status, page = 1, take = 50 } = filters
   const skip = (page - 1) * take
 
+  // Monta o filtro: projeto sempre, sprint e status se vierem
   const where = {
     projectId,
     ...(sprintId ? { sprintId } : {}),
     ...(status ? { status: status as any } : {}),
   }
 
+  // Busca a página e o total em paralelo
   const [tasks, total] = await Promise.all([
     prisma.task.findMany({
       where,
@@ -36,6 +41,7 @@ export async function getTasks(prisma: PrismaClient, filters: GetTasksFilters) {
   return { tasks, total, page, take }
 }
 
+/** Cria uma tarefa (padrões: status backlog, prioridade medium). */
 export async function createTask(
   prisma: PrismaClient,
   data: CreateTaskInput,
@@ -60,6 +66,7 @@ export async function createTask(
   })
 }
 
+/** Atualiza uma tarefa dentro do projeto informado. */
 export async function updateTask(
   prisma: PrismaClient,
   id: string,
@@ -72,6 +79,7 @@ export async function updateTask(
   delete safeData.createdAt
   delete safeData.projectId
 
+  // Salva as alterações e registra quem atualizou
   return prisma.task.update({
     where: { id, projectId }, // escopo no projeto já autorizado
     data: {
@@ -85,8 +93,10 @@ export async function updateTask(
   })
 }
 
+/** Exclui a tarefa, só se ela for do projeto informado. */
 export async function deleteTask(prisma: PrismaClient, id: string, projectId: string) {
   const { count } = await prisma.task.deleteMany({ where: { id, projectId } })
+  // Nada apagado: tarefa não existe nesse projeto
   if (count === 0) {
     throw Object.assign(new Error('Tarefa não encontrada'), { statusCode: 404 })
   }

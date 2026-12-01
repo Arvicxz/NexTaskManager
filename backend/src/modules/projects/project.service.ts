@@ -36,10 +36,13 @@ export async function createProject(
 
   // Projeto e membros na mesma transação: membro inexistente não deixa projeto órfão
   return prisma.$transaction(async (tx) => {
+    // Regra: todos os membros informados devem existir
     await assertUsersExist(tx, memberIds)
+    // Cria o projeto
     const project = await tx.project.create({
       data: { name: data.name, description: data.description, ownerId },
     })
+    // Adiciona os membros (ignora duplicados)
     await tx.projectMember.createMany({
       data: memberIds.map((userId) => ({ projectId: project.id, userId })),
       skipDuplicates: true,
@@ -62,8 +65,10 @@ export async function getProjectById(
   })
   if (!project) return null
 
+  // Busca em paralelo: contagens, carga, atrasadas, membros e sprints
   const [taskGroups, assigneeTasks, overdueCount, members, sprints] =
     await Promise.all([
+      // Quantidade de tarefas por status
       prisma.task.groupBy({
         by: ['status'],
         where: { projectId: id },
@@ -76,6 +81,7 @@ export async function getProjectById(
           assignee: { select: { id: true, name: true } },
         },
       }),
+      // Tarefas atrasadas: prazo vencido e não concluídas
       prisma.task.count({
         where: {
           projectId: id,
@@ -83,6 +89,7 @@ export async function getProjectById(
           NOT: { status: 'done' },
         },
       }),
+      // Membros do projeto com dados básicos do usuário
       prisma.projectMember.findMany({
         where: { projectId: id },
         take: MAX_TAKE,
@@ -90,6 +97,7 @@ export async function getProjectById(
           user: { select: { id: true, name: true, email: true, role: true } },
         },
       }),
+      // Sprints do projeto, das mais novas para as mais antigas
       prisma.sprint.findMany({
         where: { projectId: id },
         take: MAX_TAKE,
@@ -114,10 +122,12 @@ export async function getProjectById(
       workloadMap.set(uid, { id: uid, name, count: 1 })
     }
   }
+  // Ordena do mais carregado para o menos carregado
   const workloadByAssignee = Array.from(workloadMap.values()).sort(
     (a, b) => b.count - a.count
   )
 
+  // Projeto + dados agregados para a tela de detalhes
   return {
     ...project,
     taskCountsByStatus,
@@ -139,13 +149,17 @@ export async function updateProject(
   id: string,
   data: UpdateProjectInput
 ) {
+  // Separa a lista de membros dos demais campos
   const { memberIds, ...projectData } = data
+  // Filtro: só projetos que o usuário pode gerenciar
   const where = { AND: [{ id }, projectManageWhere(user)] }
 
   return prisma.$transaction(async (tx) => {
+    // Sem permissão ou inexistente: 404
     const current = await tx.project.findFirst({ where, select: { ownerId: true } })
     if (!current) throw notFound('Projeto')
 
+    // Se veio memberIds: substitui todos os membros (dono sempre incluso)
     if (memberIds !== undefined) {
       const ids = Array.from(new Set([current.ownerId, ...memberIds]))
       await assertUsersExist(tx, ids)
@@ -155,6 +169,7 @@ export async function updateProject(
       })
     }
 
+    // Atualiza nome/descrição e retorna o projeto atualizado
     const { count } = await tx.project.updateMany({ where, data: projectData })
     if (count === 0) throw notFound('Projeto')
     return tx.project.findUniqueOrThrow({ where: { id } })
@@ -168,5 +183,6 @@ export async function deleteProject(prisma: PrismaClient, user: SessionUser, id:
   const { count } = await prisma.project.deleteMany({
     where: { AND: [{ id }, projectManageWhere(user)] },
   })
+  // Nada apagado: sem permissão ou inexistente
   if (count === 0) throw notFound('Projeto')
 }

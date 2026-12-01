@@ -1,3 +1,4 @@
+// Dependências: schemas, serviços, rate limit, sessão, senha e auditoria
 import { FastifyRequest, FastifyReply } from 'fastify'
 import {
   RegisterBodySchema,
@@ -36,15 +37,19 @@ async function newPasswordError(req: FastifyRequest, password: string, ctx: Pass
   return null
 }
 
+/** Cadastra um novo usuário (role MEMBER). */
 export async function register(req: FastifyRequest, reply: FastifyReply) {
+  // Valida o corpo da requisição
   const parsed = RegisterBodySchema.safeParse(req.body)
   if (!parsed.success) {
     return reply.status(400).send({ message: parsed.error.issues[0].message })
   }
 
+  // Aplica a política de senha (contexto + vazamentos)
   const pwError = await newPasswordError(req, parsed.data.password, parsed.data)
   if (pwError) return reply.status(400).send({ message: pwError })
 
+  // Cria o usuário; erros com statusCode (ex.: 409) viram resposta
   try {
     const user = await registerUser(req.server.prisma, parsed.data)
     return reply.status(201).send(user)
@@ -54,6 +59,7 @@ export async function register(req: FastifyRequest, reply: FastifyReply) {
   }
 }
 
+/** Faz login: valida, aplica rate limit, confere senha e cria a sessão. */
 export async function login(req: FastifyRequest, reply: FastifyReply) {
   // TEMPORÁRIO: diagnóstico de TRUST_PROXY (remover após configurar). Ativa só com DEBUG_PROXY_LOG=true
   if (process.env.DEBUG_PROXY_LOG === 'true') {
@@ -66,6 +72,7 @@ export async function login(req: FastifyRequest, reply: FastifyReply) {
       'DEBUG_PROXY_LOG',
     )
   }
+  // Valida o corpo da requisição
   const parsed = LoginBodySchema.safeParse(req.body)
   if (!parsed.success) {
     return reply.status(400).send({ message: parsed.error.issues[0].message })
@@ -78,8 +85,10 @@ export async function login(req: FastifyRequest, reply: FastifyReply) {
   const emailBlock = await safePeek(req, limits.loginEmail, emailId)
   if (!emailBlock.allowed) return rejectTooMany(req, reply, limits.loginEmail, emailBlock, `email:${emailId}`)
 
+  // Confere email e senha no banco
   const user = await loginUser(req.server.prisma, parsed.data)
 
+  // Falhou: audita, conta a falha para o bloqueio por email e responde 401
   if (!user) {
     await audit(req, { action: 'LOGIN', outcome: 'FAILURE', actorUserId: null, actorRole: null, email: parsed.data.email })
     const failed = await safeConsume(req, limits.loginEmail, emailId)
@@ -88,6 +97,7 @@ export async function login(req: FastifyRequest, reply: FastifyReply) {
     return reply.status(401).send({ message: 'Credenciais inválidas' })
   }
 
+  // Sucesso: zera o contador de falhas do email
   await safeReset(req, limits.loginEmail, emailId)
 
   // Novo ID de sessão a cada login (anti fixation); o cookie anterior deixa de valer
@@ -98,10 +108,12 @@ export async function login(req: FastifyRequest, reply: FastifyReply) {
   )
   await audit(req, { action: 'LOGIN', outcome: 'SUCCESS' })
 
+  // Remove sessionVersion da resposta
   const { sessionVersion: _v, ...publicUser } = user
   return reply.status(200).send(publicUser)
 }
 
+/** Encerra a sessão atual. */
 export async function logout(req: FastifyRequest, reply: FastifyReply) {
   // Audita antes de destruir a sessão (depois não há mais usuário). Sem sessão: nada a registrar.
   if (req.session.user) await audit(req, { action: 'LOGOUT', outcome: 'SUCCESS' })
@@ -109,6 +121,7 @@ export async function logout(req: FastifyRequest, reply: FastifyReply) {
   return reply.status(200).send({ message: 'Logout realizado' })
 }
 
+/** Retorna o usuário da sessão atual. */
 export async function me(req: FastifyRequest, reply: FastifyReply) {
   // Valida contra o banco: role atualizada e sessão não revogada
   if (!(await refreshSessionUser(req))) {
@@ -119,6 +132,7 @@ export async function me(req: FastifyRequest, reply: FastifyReply) {
 
 /** Logout de todos os dispositivos: revoga todas as sessões do usuário, inclusive esta. */
 export async function logoutAll(req: FastifyRequest, reply: FastifyReply) {
+  // Exige sessão válida
   if (!(await refreshSessionUser(req))) {
     return reply.status(401).send({ message: 'Não autenticado' })
   }
@@ -134,12 +148,15 @@ export async function logoutAll(req: FastifyRequest, reply: FastifyReply) {
  * exista ou não o email (evita enumeração de contas).
  */
 export async function forgotPassword(req: FastifyRequest, reply: FastifyReply) {
+  // Valida o corpo da requisição
   const parsed = ForgotPasswordBodySchema.safeParse(req.body)
   if (!parsed.success) {
     return reply.status(400).send({ message: parsed.error.issues[0].message })
   }
 
+  // Resposta única para todos os casos
   const generic = { message: 'Se o email estiver cadastrado, enviaremos as instruções de recuperação ou um administrador entrará em contato.' }
+  // Normaliza o email antes de usar
   const email = parsed.data.email.trim().toLowerCase()
   const emailId = hashIdentity(email)
 
@@ -165,20 +182,25 @@ export async function forgotPassword(req: FastifyRequest, reply: FastifyReply) {
 }
 
 /** Define a nova senha com o token; encerra todas as sessões do usuário. */
+// Valida o corpo da requisição
 export async function resetPasswordHandler(req: FastifyRequest, reply: FastifyReply) {
   const parsed = ResetPasswordBodySchema.safeParse(req.body)
   if (!parsed.success) {
     return reply.status(400).send({ message: parsed.error.issues[0].message })
   }
 
+  // Aplica a política de senha
   const pwError = await newPasswordError(req, parsed.data.password)
   if (pwError) return reply.status(400).send({ message: pwError })
 
+  // Tenta trocar a senha com o token
   const result = await resetPassword(req.server.prisma, parsed.data.token, parsed.data.password)
+  // Token inválido/expirado: audita a falha e responde 400
   if (!result) {
     await audit(req, { action: 'PASSWORD_RESET', outcome: 'FAILURE', actorUserId: null, actorRole: null })
     return reply.status(400).send({ message: 'Token inválido ou expirado' })
   }
+  // Sucesso: audita a troca e a revogação das sessões
   await audit(req, { action: 'PASSWORD_RESET', outcome: 'SUCCESS', actorUserId: result.userId, targetUserId: result.userId })
   await audit(req, { action: 'SESSIONS_REVOKED', outcome: 'SUCCESS', actorUserId: result.userId, targetUserId: result.userId, metadata: { reason: 'password_reset' } })
   // Se quem chamou tinha sessão, ela já foi invalidada pelo sessionVersion; limpa o cookie também
@@ -191,9 +213,11 @@ export async function resetPasswordHandler(req: FastifyRequest, reply: FastifyRe
  * e a atual recebe um novo ID (continua logada neste dispositivo).
  */
 export async function changePasswordHandler(req: FastifyRequest, reply: FastifyReply) {
+  // Exige sessão válida
   if (!(await refreshSessionUser(req))) {
     return reply.status(401).send({ message: 'Não autenticado' })
   }
+  // Valida o corpo da requisição
   const parsed = ChangePasswordBodySchema.safeParse(req.body)
   if (!parsed.success) {
     return reply.status(400).send({ message: parsed.error.issues[0].message })
@@ -201,17 +225,22 @@ export async function changePasswordHandler(req: FastifyRequest, reply: FastifyR
   const { currentPassword, newPassword } = parsed.data
   const me = req.session.user!
 
+  // Regra: nova senha não pode ser igual à atual
   if (newPassword === currentPassword) {
     return reply.status(400).send({ message: 'A nova senha deve ser diferente da atual' })
   }
+  // Aplica a política de senha (com nome/email do usuário)
   const pwError = await newPasswordError(req, newPassword, me)
   if (pwError) return reply.status(400).send({ message: pwError })
 
+  // Confere a senha atual e grava a nova
   const result = await changeUserPassword(req.server.prisma, me.id, currentPassword, newPassword)
+  // Senha atual errada: audita e responde 400
   if (!result) {
     await audit(req, { action: 'PASSWORD_CHANGE', outcome: 'FAILURE', metadata: { reason: 'wrong_current_password' } })
     return reply.status(400).send({ message: 'Senha atual incorreta' })
   }
+  // Sucesso: audita e renova a sessão atual com a nova versão
   await audit(req, { action: 'PASSWORD_CHANGE', outcome: 'SUCCESS', targetUserId: me.id })
   await audit(req, { action: 'SESSIONS_REVOKED', outcome: 'SUCCESS', targetUserId: me.id, metadata: { reason: 'password_change' } })
   await startSession(req, me, result.sessionVersion)
